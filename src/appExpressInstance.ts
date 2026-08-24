@@ -3,14 +3,15 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import 'reflect-metadata';
-import config from './config/index.js';
-import errorHandler, { CustomError } from './middleware/errorHandler.js'; // Import the error handler
+
+import config from '#config/index.js';
+import errorHandler, { CustomError } from '#middleware/errorHandler.js'; // Import the error handler
 
 // You'll import your routes here as you create them
-import authRoutes from './routes/auth-routes.js';
-import locationRoutes from './routes/location-routes.js';
-import adminRoutes from './routes/admin-routes.js';
-import metadataRoutes from './routes/metadata-routes.js';
+import authRoutes from '#routes/auth-routes.js';
+import locationRoutes from '#routes/location-routes.js';
+import adminRoutes from '#routes/admin-routes.js';
+import metadataRoutes from '#routes/metadata-routes.js';
 //import majorInspectionRoutes from './routes/majorInspectionRoutes.js';
 //  import majorInspectionRoutes from './routes/majorInspectionRoutes.js';
 // import hiveInspectionRoutes from './routes/hiveInspectionRoutes.js';
@@ -18,7 +19,6 @@ import metadataRoutes from './routes/metadata-routes.js';
 const app: Application = express();
 const apiRouter = express.Router(); // Create a new router instance
 
-console.log('BeeHive API configuration is starting...');
 // --- Middleware ---
 // ... (existing middleware like cors, helmet, morgan, express.json, express.urlencoded) ...
 // Enable CORS - allows requests from your frontend domain
@@ -31,18 +31,16 @@ app.use(
   })
 );
 
-console.log(`CORS enabled for origin: ${config.frontendUrl}`);
+if (process.env.NODE_ENV === 'development') {
+  console.log(`CORS enabled for origin: ${config.frontendUrl}`);
+}
 
 // Add security headers (helps prevent common web vulnerabilities)
 app.use(helmet());
 
-console.log('Helmet security headers applied');
-
 // Logging HTTP requests to the console
 // 'dev' format is concise, change to 'combined' for more details in production
 app.use(morgan(config.nodeEnv === 'development' ? 'dev' : 'combined'));
-
-console.log(`Morgan logging enabled in ${config.nodeEnv} mode`);
 
 // Parse JSON request bodies
 app.use(express.json());
@@ -50,7 +48,9 @@ app.use(express.json());
 // Parse URL-encoded request bodies
 app.use(express.urlencoded({ extended: true }));
 
-console.log('Express JSON and URL-encoded body parsers enabled');
+if (process.env.NODE_ENV === 'development') {
+  console.log('Express JSON and URL-encoded body parsers enabled');
+}
 
 // Mount your API router on the main app
 app.use('/api/v1', apiRouter);
@@ -62,15 +62,15 @@ apiRouter.get('/health', (req: Request, res: Response) => {
   res.status(200).json({ status: 'ok', message: 'BeeHive API is running!' });
 });
 
-console.log('Health check route added');
-
 // Mount your API routes here
 apiRouter.use('/auth', authRoutes);
 apiRouter.use('/locations', locationRoutes);
 apiRouter.use('/admin', adminRoutes); // Uncomment and add adminRoutes when available
 apiRouter.use('/metadata', metadataRoutes);
 
-console.log('API routes mounted');
+if (process.env.NODE_ENV === 'development') {
+  console.log('API routes mounted');
+}
 // --- Error Handling Middleware ---
 
 // Catch 404 Not Found errors
@@ -79,10 +79,12 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   error.statusCode = 404; // Set 404 status
   next(error); // Pass the error to the next middleware (our errorHandler)
 });
-console.log('404 Not Found handler added');
 
 // Centralized error handler
 app.use(errorHandler); // This MUST be the last middleware in your chain
-console.log('Error handler middleware added');
+
+if (process.env.NODE_ENV === 'development') {
+  console.log('Error handler middleware added');
+}
 
 export default app;

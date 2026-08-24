@@ -5,21 +5,29 @@ import { fileURLToPath } from 'url';
 // Get the current file's path
 const __filename = fileURLToPath(import.meta.url);
 
-console.log('Current file path:', __filename);
-console.log(import.meta.url);
+// console.log('Current file path:', __filename);
+// console.log(import.meta.url);
 
 // Get the current directory's path
-const __dirname = path.dirname(__filename);
+const __configDirname = path.dirname(__filename);
 
 // Load environment variables from .env file
-const dotEnvConfigObject = dotenv.config({ path: path.resolve(__dirname, '../../.env') });
-console.log('dotenv config object:', dotEnvConfigObject);
-console.log('#############################-');
+const dotEnvConfigObject = dotenv.config({ path: path.resolve(__configDirname, '../../.env') });
+// console.log('dotenv config object:', dotEnvConfigObject);
+// console.log('#############################-');
 // Define the IConfig interface
 interface IConfig {
   port: number;
   nodeEnv: string;
   databaseUrl: string;
+  testDatabaseUrl: string;
+  dbName: string;
+  dbNameTest: string;
+  dbUser: string;
+  dbPassword: string;
+  dbHost: string;
+  dbPort: number;
+  dbDialect: string;
   jwtSecret: string;
   refreshTokenSecret: string;
   googleClientId: string;
@@ -37,6 +45,14 @@ const config: IConfig = {
   port: parseInt(process.env.PORT || '3000', 10),
   nodeEnv: process.env.NODE_ENV || 'development',
   databaseUrl: process.env.DATABASE_URL || 'postgresql://user:password@localhost:5432/beehive_db',
+  testDatabaseUrl: process.env.TEST_DATABASE_URL || 'postgresql://user:password@localhost:5433/beehive_db_test',
+  dbName: process.env.DB_NAME || 'myhives_db',
+  dbNameTest: process.env.DB_NAME_TEST || 'myhives_db_test',
+  dbUser: process.env.DB_USER || 'postgres',
+  dbPassword: process.env.DB_PASSWORD || 'password',
+  dbHost: process.env.DB_HOST || 'localhost',
+  dbPort: parseInt(process.env.DB_PORT || '5432', 10),
+  dbDialect: process.env.DB_DIALECT || 'postgres',
   jwtSecret: process.env.JWT_SECRET || 'supersecretjwtkeythatshouldbeverylongandrandom',
   refreshTokenSecret: process.env.REFRESH_TOKEN_SECRET || 'supersecretrefreshjwtokenkeythatshouldbeverylongandrandom',
   googleClientId: process.env.GOOGLE_CLIENT_ID || 'foobar',

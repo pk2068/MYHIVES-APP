@@ -8,8 +8,10 @@ const config: Config = {
   transformIgnorePatterns: [],
 
   moduleNameMapper: {
-    '^@config/(.*)$': '<rootDir>/src/config/$1',
-    '^@utils/(.*)$': '<rootDir>/src/utils/$1',
+    '^#config/(.*)$': '<rootDir>/src/config/$1',
+    '^#utils/(.*)$': '<rootDir>/src/utils/$1',
+    // Strips .js extension so Jest resolves TypeScript source files (.ts)
+    '^(\\.{1,2}/.*)\\.js$': '$1',
   },
 
   transform: {
@@ -30,7 +32,8 @@ const config: Config = {
           },
         },
         module: {
-          type: 'es6',
+          // type: 'es6',
+          type: 'commonjs',
         },
       },
     ],

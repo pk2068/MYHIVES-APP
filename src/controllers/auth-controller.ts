@@ -20,7 +20,10 @@ export class AuthController {
   }
 
   public register = async (req: Request, res: Response, next: NextFunction) => {
-    console.log('Registering user:', req.body);
+    if (process.env.NODE_ENV === 'development') {
+      console.log('Register endpoint called with body:', req.body);
+    }
+
     try {
       const { username, email, password } = req.body;
 

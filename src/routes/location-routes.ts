@@ -3,21 +3,21 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import Joi from 'joi';
 //import { LocationService } from '../services/locationService.js';
-import { isAuthenticated } from '../middleware/auth.js';
-import { authorizeRole } from '../middleware/permission.js';
-import { validate } from '../middleware/validation.js';
-import { LocationController } from '../controllers/location-controller.js';
-import { LocationService } from '../services/location-service.js';
-import { LocationRepository } from '../repositories/implementations/location-repository.js';
-import { sequelizeInstance as database } from '../database/connect.js';
-import { LocationControllerUpdateInputDTO, LocationControllerCreateInputDTO } from '../controllers/dto/location-controller.dto.js';
+import { isAuthenticated } from '#middleware/auth.js';
+import { authorizeRole } from '#middleware/permission.js';
+import { checkLocationOwnership } from '#middleware/ownership.js';
+import { validate } from '#middleware/validation.js';
+import { LocationController } from '#controllers/location-controller.js';
+import { LocationService } from '#services/location-service.js';
+import { LocationRepository } from '#repositories/implementations/location-repository.js';
+import { sequelizeInstance as database } from '#database/connect.js';
+import { LocationControllerUpdateInputDTO, LocationControllerCreateInputDTO } from '#controllers/dto/location-controller.dto.js';
 //import { createLocation, getLocations, getLocationById, updateLocation, deleteLocation, getMapData } from '../controllers/location-controller.js'; // <-- Import the controller functions
 
 //import { locationsAttributes } from '../database/models-ts/locations.js';
 
 import majorInspectionRouter from './major-inspection-routes.js';
 import hiveRouter from './hive-routes.js';
-import { checkLocationOwnership } from '../middleware/ownership.js';
 
 const locationRouter = Router();
 

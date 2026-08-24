@@ -1,3 +1,253 @@
+// filepath: integration-tests\api\userApi.test.ts
+// filepath: tests/integration-tests/api/userApi.test.ts
+import { describe, it, expect } from '@jest/globals';
+import request from 'supertest';
+import app from '../../../src/appExpressInstance.js';
+
+describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
+  const testUserPayload = {
+    username: 'api_beekeeper',
+    email: 'api@myhives.com',
+    password: 'SecurePassword123!',
+  };
+
+  it('should register a new user and return HTTP 201 Created', async () => {
+    const response = await request(app).post('/api/v1/auth/register').send(testUserPayload).set('Accept', 'application/json');
+
+    // Assertions matching AuthController.register response output
+    expect(response.status).toBe(201);
+    expect(response.body).toHaveProperty('success', true);
+    expect(response.body.user).toHaveProperty('id');
+    expect(response.body.user.email).toBe(testUserPayload.email);
+    expect(response.body.user.username).toBe(testUserPayload.username);
+  });
+
+  // it('should return 400 Bad Request if mandatory fields are missing', async () => {
+  //   // Missing email & password
+  //   const response = await request(app).post('/api/v1/auth/register').send({ username: 'invalid_user' });
+
+  //   expect(response.status).toBe(400);
+  // });
+
+  // it('should return 409 Conflict when registering an existing user email', async () => {
+  //   // First registration
+  //   await request(app).post('/api/v1/auth/register').send(testUserPayload);
+
+  //   // Duplicate registration attempt
+  //   const duplicateResponse = await request(app).post('/api/v1/auth/register').send(testUserPayload);
+
+  //   expect(duplicateResponse.status).toBe(409);
+  // });
+
+  it('should login an existing user and return a JWT token', async () => {
+    // 1. Register user
+    await request(app).post('/api/v1/auth/register').send(testUserPayload);
+
+    // 2. Login
+    const loginResponse = await request(app).post('/api/v1/auth/login').send({
+      email: testUserPayload.email,
+      password: testUserPayload.password,
+    });
+
+    expect(loginResponse.status).toBe(200);
+    expect(loginResponse.body).toHaveProperty('token');
+    expect(loginResponse.body.user.email).toBe(testUserPayload.email);
+  });
+
+  // it('should fetch the current user profile via GET /api/v1/auth/me when authenticated', async () => {
+  //   // 1. Register
+  //   await request(app).post('/api/v1/auth/register').send(testUserPayload);
+
+  //   // 2. Login to extract JWT
+  //   const loginRes = await request(app).post('/api/v1/auth/login').send({
+  //     email: testUserPayload.email,
+  //     password: testUserPayload.password,
+  //   });
+
+  //   const token = loginRes.body.token;
+
+  //   // 3. Get profile using Bearer Authorization token header
+  //   const profileRes = await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${token}`);
+
+  //   expect(profileRes.status).toBe(200);
+  //   expect(profileRes.body.success).toBe(true);
+  //   expect(profileRes.body.user.email).toBe(testUserPayload.email);
+  //   expect(profileRes.body.user).not.toHaveProperty('password_hash');
+  // });
+
+  // it('should return 401 Unauthorized when accessing /api/v1/auth/me without token', async () => {
+  //   const response = await request(app).get('/api/v1/auth/me');
+
+  //   expect(response.status).toBe(401);
+  // });
+});
+
+
+// filepath: integration-tests\helpers.ts
+
+
+// filepath: integration-tests\setup.ts
+import { beforeAll, beforeEach, afterAll } from '@jest/globals';
+import { sequelizeInstance } from '../../src/database/connect'; // Y
+
+beforeAll(async () => {
+  // Establish and verify the connection to db_test on port 5433
+  // Use db.connect() if using raw 'pg' Pool
+  await sequelizeInstance.authenticate();
+});
+
+beforeEach(async () => {
+  // Wipe all data and reset auto-incrementing IDs before every single test
+  // Add all your database tables to this list
+  const query = 'TRUNCATE TABLE users, locations, hives RESTART IDENTITY CASCADE;';
+
+  // Execute the raw query
+  await sequelizeInstance.query(query);
+});
+
+afterAll(async () => {
+  // Terminate the connection pool so Jest exits cleanly without hanging
+  // Use db.end() if using raw 'pg' Pool
+  //await sequelizeInstance.close();
+});
+
+
+// filepath: jest.config.int.js
+import dotenv from 'dotenv';
+import path from 'path';
+
+dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+process.env.DB_PORT = process.env.DB_PORT_TEST || '5433';
+process.env.DB_NAME = 'myhives_db_test';
+process.env.NODE_ENV = 'test';
+
+/** @type {import('jest').Config} */
+const config = {
+  rootDir: '../',
+  testEnvironment: 'node',
+  testMatch: ['<rootDir>/tests/integration-tests/**/*.test.ts'],
+  setupFilesAfterEnv: ['<rootDir>/tests/integration-tests/setup.ts'],
+  forceExit: true,
+  maxWorkers: 1,
+
+  transformIgnorePatterns: [],
+
+  moduleNameMapper: {
+    // Alias matching with .js extension
+    '^#config/(.*)\\.js$': '<rootDir>/src/config/$1',
+    '^#controllers/(.*)\\.js$': '<rootDir>/src/controllers/$1',
+    '^#database/(.*)\\.js$': '<rootDir>/src/database/$1',
+    '^#middleware/(.*)\\.js$': '<rootDir>/src/middleware/$1',
+    '^#repositories/(.*)\\.js$': '<rootDir>/src/repositories/$1',
+    '^#routes/(.*)\\.js$': '<rootDir>/src/routes/$1',
+    '^#services/(.*)\\.js$': '<rootDir>/src/services/$1',
+    '^#types/(.*)\\.js$': '<rootDir>/src/types/$1',
+    '^#utils/(.*)\\.js$': '<rootDir>/src/utils/$1',
+
+    // Fallback without .js extension
+    '^#config/(.*)$': '<rootDir>/src/config/$1',
+    '^#controllers/(.*)$': '<rootDir>/src/controllers/$1',
+    '^#database/(.*)$': '<rootDir>/src/database/$1',
+    '^#middleware/(.*)$': '<rootDir>/src/middleware/$1',
+    '^#repositories/(.*)$': '<rootDir>/src/repositories/$1',
+    '^#routes/(.*)$': '<rootDir>/src/routes/$1',
+    '^#services/(.*)$': '<rootDir>/src/services/$1',
+    '^#types/(.*)$': '<rootDir>/src/types/$1',
+    '^#utils/(.*)$': '<rootDir>/src/utils/$1',
+
+
+    // Catch-all for any generic path alias or subpath import ending in .js
+    '^@/(.*)\\.js$': '<rootDir>/../src/$1',
+    '^@/(.*)$': '<rootDir>/../src/$1',
+    '^#(.*)\\.js$': '<rootDir>/../src/$1',
+    '^#(.*)$': '<rootDir>/../src/$1',
+    
+    // Strip .js from relative imports
+    '^(\\.{1,2}/.*)\\.js$': '$1',
+  },
+
+  transform: {
+    '^.+\\.ts$': [
+      '@swc/jest',
+      {
+        swcrc: false,
+        jsc: {
+          target: 'es2022',
+          parser: {
+            syntax: 'typescript',
+            tsx: false,
+            decorators: true,
+          },
+          transform: {
+            legacyDecorator: true,
+            decoratorMetadata: true,
+          },
+        },
+        module: {
+          type: 'commonjs',
+          noInterop: false,
+        },
+      },
+    ],
+  },
+
+  collectCoverageFrom: ['src/**/*.ts', '!src/**/*.d.ts'],
+};
+
+export default config;
+
+// filepath: jest.config.unit.ts
+import type { Config } from 'jest';
+
+const config: Config = {
+  rootDir: '../',
+  testEnvironment: 'node',
+  //   extensionsToTreatAsEsm: ['.ts'],
+  testMatch: ['<rootDir>/tests/unit-tests/**/*.test.ts', '<rootDir>/src/**/*.test.ts'],
+  transformIgnorePatterns: [],
+
+  moduleNameMapper: {
+    '^#config/(.*)$': '<rootDir>/src/config/$1',
+    '^#controllers/(.*)$': '<rootDir>/src/controllers/$1',
+    '^#database/(.*)$': '<rootDir>/src/database/$1',
+    '^#middleware/(.*)$': '<rootDir>/src/middleware/$1',
+    '^#repositories/(.*)$': '<rootDir>/src/repositories/$1',
+    '^#routes/(.*)$': '<rootDir>/src/routes/$1',
+    '^#services/(.*)$': '<rootDir>/src/services/$1',
+    '^#types/(.*)$': '<rootDir>/src/types/$1',
+    '^#utils/(.*)$': '<rootDir>/src/utils/$1',
+  },
+
+  transform: {
+    '^.+\\.ts$': [
+      '@swc/jest',
+      {
+        swcrc: false,
+        jsc: {
+          target: 'es2022',
+          parser: {
+            syntax: 'typescript',
+            tsx: false,
+            decorators: true,
+          },
+          transform: {
+            legacyDecorator: true,
+            decoratorMetadata: true,
+          },
+        },
+        module: {
+          type: 'es6',
+        },
+      },
+    ],
+  },
+
+  collectCoverageFrom: ['src/**/*.ts', '!src/**/*.d.ts'],
+};
+
+export default config;
+
+
 // filepath: summarize-test.ts
 // Save this as summarize-test.ts in your project root and run with: npx ts-node summarize-test.ts
 

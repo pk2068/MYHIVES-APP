@@ -33,11 +33,9 @@
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "testOld": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "testOld2": "jest --config jest.config.ts",
-    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.config.ts",
     "type-check": "tsc --noEmit --project tsconfig.test.json",
     "test:watch": "npm run test -- --watch",
     "test:coverage": "npm run test -- --coverage",
-    "test:unit": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.config.ts --testPathPattern=tests/unit-tests --runInBand",
     "// --- Database Migration Scripts ---": "",
     "db:migrate": "dotenv -e src/.env -- npx sequelize-cli db:migrate",
     "db:migrate:undo": "dotenv -e src/.env -- npx sequelize-cli db:migrate:undo",
@@ -51,7 +49,10 @@
     "test:integration:migrate": "cross-env NODE_ENV=test DB_HOST=127.0.0.1 DB_PORT=5433 DB_USER=postgres DB_PASSWORD=Cada_2068_new DB_NAME=myhives_db-test npx sequelize db:migrate --url \"postgres://postgres:Cada_2068_new@127.0.0.1:5433/myhives_db-test\"",
     "test:integration:wait": "bash ./scripts/wait-for-postgres.sh myhives_postgres_test 5433 30",
     "test:integration:run": "cross-env NODE_ENV=test DB_HOST=127.0.0.1 DB_PORT=5433 DB_USER=postgres DB_PASSWORD=Cada_2068_new DB_NAME=myhives_db-test node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.config.ts --testPathPattern=tests/integration --runInBand",
-    "test:integration:down": "docker compose -f docker-compose.test.yml down --volumes --remove-orphans"
+    "test:integration:down": "docker compose -f docker-compose.test.yml down --volumes --remove-orphans",
+    "test:unit": "jest --config tests/jest.config.unit.ts",
+    "test:int": "jest --config tests/jest.config.int.js",
+    "test": "npm run test:unit && npm run test:int"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

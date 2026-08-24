@@ -1,18 +1,16 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import Joi from 'joi';
-import { HiveInspectionService } from '../services/hive-inspection-service.js';
-import { MajorInspectionService } from '../services/major-inspection-service.js';
-import { HiveInspectionController } from '../controllers/hive-inspection-controller.js';
-import { HiveInspectionRepository } from '../repositories/implementations/hive-inspection-repository.js';
-import { MajorInspectionRepository } from '../repositories/implementations/major-inspection-repository.js';
-import { sequelizeInstance as database } from '../database/connect.js';
-import { hive_inspectionsAttributes } from '../database/models-ts/hive-inspections.js';
+import { HiveInspectionService } from '#services/hive-inspection-service.js';
+import { MajorInspectionService } from '#services/major-inspection-service.js';
+import { HiveInspectionController } from '#controllers/hive-inspection-controller.js';
+import { HiveInspectionRepository } from '#repositories/implementations/hive-inspection-repository.js';
+import { MajorInspectionRepository } from '#repositories/implementations/major-inspection-repository.js';
+import { sequelizeInstance as database } from '#database/connect.js';
+import { hive_inspectionsAttributes } from '#database/models-ts/hive-inspections.js';
 import { authorizeRole } from '#middleware/permission.js';
 // import { isAuthenticated } from '../middleware/auth.js';
-import { checkHiveInspectionOwnership } from '../middleware/ownership.js';
-import { validate } from '../middleware/validation.js';
-
-1;
+import { checkHiveInspectionOwnership } from '#middleware/ownership.js';
+import { validate } from '#middleware/validation.js';
 
 const hiveInspectionRouter = Router({ mergeParams: true });
 

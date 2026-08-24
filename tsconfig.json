@@ -13,10 +13,15 @@
     "moduleResolution": "NodeNext", // Use Node.js's ESM resolution algorithm
     "paths": {
       // Define your path aliases for cleaner imports
-      "@config/*": ["./src/config/*"],
-      "@utils/*": ["./src/utils/*"],
-      "@database/*": ["./src/database/*"]
-      // Add other aliases as needed
+      "#config/*": ["./src/config/*"],
+      "#controllers/*": ["./src/controllers/*"],
+      "#database/*": ["./src/database/*"],
+      "#middleware/*": ["./src/middleware/*"],
+      "#repositories/*": ["./src/repositories/*"],
+      "#routes/*": ["./src/routes/*"],
+      "#services/*": ["./src/services/*"],
+      "@types/*": ["./src/types/*"],
+      "#utils/*": ["./src/utils/*"]
     },
     "allowImportingTsExtensions": false, // Allow .ts extensions in imports during development
     "resolveJsonModule": true, // Allow importing .json files

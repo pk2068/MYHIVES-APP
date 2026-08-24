@@ -1,23 +1,22 @@
 import { Sequelize } from 'sequelize-typescript';
-import config from '../config/index.js';
-import { Users } from './models-ts/users.js'; // To be created
-import { Locations } from './models-ts/locations.js'; // To be created
-import { Hive_inspections } from './models-ts/hive-inspections.js';
-import { Major_inspections } from './models-ts/major-inspections.js';
-import { Hives } from './models-ts/hives.js'; // To be created
-import { Roles } from './models-ts/roles.js';
-import { UserRoles } from './models-ts/user-roles.js';
-import { Colony_health_statuses } from './models-ts/colony-health-statuses.js';
-import { Queen_cell_statuses } from './models-ts/queen-cell-statuses.js';
-import { Queen_statuses } from './models-ts/queen-statuses.js';
-import { Varroa_treatments } from './models-ts/varroa-treatments.js';
-import { associateModels } from './models-ts/associations.js'; // Adjust path if you placed it elsewhere, e.g., './models-obsolete/associations.js'
-import { setupDummyData } from './seeders/dummy-data.js'; // Adjust path if needed
-import { seedInitialData } from './seeders/initial-data.js'; // Adjust path if needed
+import { Dialect } from 'sequelize'; // <-- Import Dialect
+import config from '#config/index.js';
+import { Users } from '#database/models-ts/users.js'; // To be created
+import { Locations } from '#database/models-ts/locations.js'; // To be created
+import { Hive_inspections } from '#database/models-ts/hive-inspections.js';
+import { Major_inspections } from '#database/models-ts/major-inspections.js';
+import { Hives } from '#database/models-ts/hives.js'; // To be created
+import { Roles } from '#database/models-ts/roles.js';
+import { UserRoles } from '#database/models-ts/user-roles.js';
+import { Colony_health_statuses } from '#database/models-ts/colony-health-statuses.js';
+import { Queen_cell_statuses } from '#database/models-ts/queen-cell-statuses.js';
+import { Queen_statuses } from '#database/models-ts/queen-statuses.js';
+import { Varroa_treatments } from '#database/models-ts/varroa-treatments.js';
+import { associateModels } from '#database/models-ts/associations.js'; // Adjust path if you placed it elsewhere, e.g., './models-obsolete/associations.js'
+import { setupDummyData } from '#database/seeders/dummy-data.js'; // Adjust path if needed
+import { seedInitialData } from '#database/seeders/initial-data.js'; // Adjust path if needed
 
-console.log('Connecting to PostgreSQL database... ', config.databaseUrl);
-
-const DB_DIALECT = process.env.DB_DIALECT as 'postgres'; // Cast to ensure correct type
+const DB_DIALECT = (process.env.DB_DIALECT || 'postgres') as Dialect;
 const DB_HOST = process.env.DB_HOST as string;
 const DB_PORT = parseInt(process.env.DB_PORT || '5432', 10);
 const DB_USER = process.env.DB_USER as string;
@@ -33,11 +32,14 @@ if (!DB_DIALECT || !DB_HOST || !DB_USER || !DB_NAME) {
 
 // Construct the database connection string
 const databaseUrl = `${DB_DIALECT}://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}`;
-console.log('Database connection string:', databaseUrl);
+
+if (process.env.NODE_ENV === 'development') {
+  console.log('Database connection string:', databaseUrl);
+}
 
 // Initialize Sequelize with your database connection string<br>
 const sequelize = new Sequelize({
-  database: DB_NAME,
+  database: process.env.NODE_ENV === 'test' ? config.dbNameTest : config.dbName,
   username: DB_USER,
   password: DB_PASSWORD,
   host: DB_HOST,
