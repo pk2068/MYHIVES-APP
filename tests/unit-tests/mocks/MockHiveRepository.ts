@@ -1,5 +1,5 @@
 import { IHiveRepository } from '../../../src/repositories/interfaces/i-hive-repository.js';
-import { jest } from '@jest/globals';
+import { vi, MockedFunction } from 'vitest';
 import { HiveServiceRetrievedDTO, HiveServiceCreateDTO, HiveServiceUpdateDTO } from '../../../src/services/dto/hive-service.dto.js';
 
 const hiveId = 'hive-uuid-123';
@@ -10,8 +10,8 @@ const locationId = 'location-uuid-456';
 const mockHiveRetrieved: HiveServiceRetrievedDTO = {
   hive_id: hiveId,
   location_id: locationId,
-  name: 'Test Hive',
-  type: 'Langstroth',
+  hive_name: 'Test Hive',
+  description: 'Langstroth',
   created_at: new Date(),
   updated_at: new Date(),
 };
@@ -19,8 +19,8 @@ const mockHiveRetrieved: HiveServiceRetrievedDTO = {
 // that would be used as input for creating a new hive
 const mockHiveCreated: HiveServiceCreateDTO = {
   location_id: locationId,
-  name: 'Test Hive',
-  type: 'Top-Bar',
+  hive_name: 'Test Hive',
+  description: 'Langstroth',
 };
 
 // tghat would be used as output after creation
@@ -33,7 +33,7 @@ const mockHiveCreatedAfter: HiveServiceRetrievedDTO = {
 
 // that would be used as input for updating an existing hive
 const mockHiveUpdated: HiveServiceUpdateDTO = {
-  name: 'Updated Test Hive',
+  hive_name: 'Updated Test Hive',
 };
 
 const mockHiveUpdatedAfter: HiveServiceRetrievedDTO = {
@@ -44,12 +44,12 @@ const mockHiveUpdatedAfter: HiveServiceRetrievedDTO = {
 
 // Implement the interface with Jest mock functions
 export class MockHiveRepository implements IHiveRepository {
-  create: jest.MockedFunction<(hive: HiveServiceCreateDTO) => Promise<HiveServiceRetrievedDTO>> = jest.fn();
-  update: jest.MockedFunction<(id: string, hive: HiveServiceUpdateDTO) => Promise<[number, HiveServiceRetrievedDTO[]]>> = jest.fn();
-  findById: jest.MockedFunction<(hiveId: string, locationId?: string) => Promise<HiveServiceRetrievedDTO | null>> = jest.fn();
-  findAllByLocationId: jest.MockedFunction<(locationId: string) => Promise<HiveServiceRetrievedDTO[]>> = jest.fn();
-  delete: jest.MockedFunction<(id: string, locationId?: string) => Promise<number>> = jest.fn();
-  deleteAll: jest.MockedFunction<(locationId: string) => Promise<number>> = jest.fn();
+  create: MockedFunction<(hive: HiveServiceCreateDTO) => Promise<HiveServiceRetrievedDTO>> = vi.fn();
+  update: MockedFunction<(id: string, hive: HiveServiceUpdateDTO) => Promise<[number, HiveServiceRetrievedDTO[]]>> = vi.fn();
+  findById: MockedFunction<(hiveId: string, locationId?: string) => Promise<HiveServiceRetrievedDTO | null>> = vi.fn();
+  findAllByLocationId: MockedFunction<(locationId: string) => Promise<HiveServiceRetrievedDTO[]>> = vi.fn();
+  delete: MockedFunction<(id: string, locationId?: string) => Promise<number>> = vi.fn();
+  deleteAll: MockedFunction<(locationId: string) => Promise<number>> = vi.fn();
 
   // Helper properties and methods for test setup
   public static mockHiveRetrieved = mockHiveRetrieved;

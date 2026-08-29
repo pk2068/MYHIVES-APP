@@ -1,0 +1,29 @@
+services:
+  cache-test:
+    image: redis:alpine
+    container_name: myhives-redis-test
+    ports:
+      - '6380:6379'
+
+  db-test:
+    image: postgres:14-alpine
+    container_name: myhives-postgres-test
+    env_file: .env.test
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: myhives_db_test
+    ports:
+      - '${DB_PORT:-5433}:5432'
+    # tmpfs:
+    #   - /var/lib/postgresql/data # High-speed in-memory DB for test suite
+    volumes:
+      - postgres_test_data:/var/lib/postgresql/data
+      - ./myhives_schema.sql:/docker-entrypoint-initdb.d/init.sql
+
+volumes:  
+  postgres_test_data:
+
+networks:
+  default:
+    name: myhives-test-network

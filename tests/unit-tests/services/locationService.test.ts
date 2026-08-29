@@ -4,7 +4,7 @@ import { ILocationRepository } from '../../../src/repositories/interfaces/i-loca
 import { LocationServiceCreateDTO, LocationServiceUpdateDTO, LocationServiceRetrievedDTO } from '../../../src/services/dto/location-service.dto.ts';
 
 import httpStatus from 'http-status';
-import { beforeEach, describe, it, expect, jest } from '@jest/globals';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 
 // Mock the CustomError class since it's used for error throwing in the service
 // This assumes CustomError is a class that accepts a message and has a statusCode property.
@@ -31,7 +31,7 @@ beforeEach(() => {
   locationService = new LocationService(mockLocationRepository as ILocationRepository);
 
   // Clear mock history before each test to ensure tests are isolated
-  jest.clearAllMocks();
+  vi.clearAllMocks();
 });
 
 describe('LocationService', () => {

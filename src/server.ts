@@ -5,10 +5,9 @@ import config from './config/index.js';
 import { connectDB } from './database/connect.js'; // You'll create this function later
 import { connectRedis } from './utils/redis.js';
 
-
 const startServer = async () => {
   try {
-    const testVar: any = 'This should trigger a warning';
+    const testVar: any = 'This should trigger a warning without breaking the build';
     // 1. Connect to the database
     console.log('Attempting to connect to the database...');
     await connectDB();

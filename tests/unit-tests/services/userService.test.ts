@@ -3,7 +3,7 @@ import { MockUserRepository } from '../mocks/MockUserRepository.ts'; // Assuming
 import { IUserRepository } from '../../../src/repositories/interfaces/i-user-repository.ts';
 import { UserCreationDTO, UserUpdateDTO, UserRetrievedDTO } from '../../../src/services/dto/user-service.dto.ts';
 import httpStatus from 'http-status';
-import { beforeEach, describe, it, expect, jest } from '@jest/globals';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 
 // Mock data
 const mockUser: UserRetrievedDTO = MockUserRepository.mockUser;
@@ -23,7 +23,7 @@ beforeEach(() => {
   userService = new UserService(mockUserRepository as IUserRepository);
 
   // Clear mock history before each test to ensure tests are isolated
-  jest.clearAllMocks();
+  vi.clearAllMocks();
 });
 
 describe('UserService testing', () => {

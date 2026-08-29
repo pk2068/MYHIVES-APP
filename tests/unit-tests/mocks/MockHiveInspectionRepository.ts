@@ -6,7 +6,7 @@ import {
   IHiveInspectionHiveHistoryQueries,
   IHiveInspectionSecurityQueries,
 } from '../../../src/repositories/interfaces/i-hive-inspection-repository.js';
-import { jest } from '@jest/globals';
+import { vi, Mocked, MockedFunction } from 'vitest';
 
 // Mock data constants
 const userId = 'user-uuid-123';
@@ -19,7 +19,7 @@ const mockHiveInspectionRetrieved: HiveInspectionServiceRetrievedDTO = {
   hive_inspection_id: hiveInspectionId,
   hive_id: hiveId,
   major_inspection_id: majorInspectionId,
-  inspection_time: new Date('2023-01-01T10:30:00Z'),
+  inspection_time: '2023-01-01T00:00:00Z',
   colony_health_status_id: 1,
   num_chambers: 1,
   brood_frames_count: 6,
@@ -42,9 +42,10 @@ const mockHiveInspectionRetrieved: HiveInspectionServiceRetrievedDTO = {
   other_notes: 'Initial inspection notes',
   created_at: new Date('2023-01-01T00:00:00Z'),
   updated_at: new Date('2023-01-01T00:00:00Z'),
-  hiveInspections_majorInspection: {
+  major_inspection: {
     major_inspection_id: majorInspectionId,
-    inspection_date: new Date('2023-01-01'),
+    location_id: locationId,
+    inspection_date: new Date('2023-01-01').toISOString(),
     general_notes: 'Good overall health',
   },
 };
@@ -52,7 +53,7 @@ const mockHiveInspectionRetrieved: HiveInspectionServiceRetrievedDTO = {
 const mockHiveInspectionCreationData: HiveInspectionServiceCreateDTO = {
   hive_id: 'mock-hive-1',
   major_inspection_id: 'mock-major-1',
-  inspection_date: new Date('2023-01-01'),
+  inspection_time: '2023-01-01T00:00:00Z',
   colony_health_status_id: 1,
   num_chambers: 1,
   brood_frames_count: 6,
@@ -90,49 +91,49 @@ export class MockHiveInspectionRepository implements IHiveInspectionRepository {
   // ======================================================================
   // IHiveInspectionCRUD Methods
   // ======================================================================
-  create: jest.MockedFunction<(inspection: HiveInspectionServiceCreateDTO) => Promise<HiveInspectionServiceRetrievedDTO>> = jest.fn();
+  create: MockedFunction<(inspection: HiveInspectionServiceCreateDTO) => Promise<HiveInspectionServiceRetrievedDTO>> = vi.fn();
 
-  findById: jest.MockedFunction<(inspectionId: string) => Promise<HiveInspectionServiceRetrievedDTO | null>> = jest.fn();
+  findById: MockedFunction<(inspectionId: string) => Promise<HiveInspectionServiceRetrievedDTO | null>> = vi.fn();
 
-  update: jest.MockedFunction<(inspectionId: string, inspection: HiveInspectionServiceUpdateDTO) => Promise<[number, HiveInspectionServiceRetrievedDTO[]]>> = jest.fn();
+  update: MockedFunction<(inspectionId: string, inspection: HiveInspectionServiceUpdateDTO) => Promise<[number, HiveInspectionServiceRetrievedDTO[]]>> = vi.fn();
 
-  delete: jest.MockedFunction<(inspectionId: string) => Promise<number>> = jest.fn();
+  delete: MockedFunction<(inspectionId: string) => Promise<number>> = vi.fn();
 
   // ======================================================================
   // IHiveInspectionMajorInspectionQueries Methods
   // ======================================================================
-  findByIdInMajorInspection: jest.MockedFunction<(inspectionId: string, majorInspectionId: string) => Promise<HiveInspectionServiceRetrievedDTO | null>> = jest.fn();
+  findByIdInMajorInspection: MockedFunction<(inspectionId: string, majorInspectionId: string) => Promise<HiveInspectionServiceRetrievedDTO | null>> = vi.fn();
 
-  findAllByMajorInspectionId: jest.MockedFunction<(majorInspectionId: string) => Promise<HiveInspectionServiceRetrievedDTO[]>> = jest.fn();
+  findAllByMajorInspectionId: MockedFunction<(majorInspectionId: string) => Promise<HiveInspectionServiceRetrievedDTO[]>> = vi.fn();
 
-  updateInMajorInspection: jest.MockedFunction<
+  updateInMajorInspection: MockedFunction<
     (inspectionId: string, majorInspectionId: string, inspection: HiveInspectionServiceUpdateDTO) => Promise<[number, HiveInspectionServiceRetrievedDTO[]]>
-  > = jest.fn();
+  > = vi.fn();
 
-  deleteInMajorInspection: jest.MockedFunction<(inspectionId: string, majorInspectionId: string) => Promise<number>> = jest.fn();
+  deleteInMajorInspection: MockedFunction<(inspectionId: string, majorInspectionId: string) => Promise<number>> = vi.fn();
 
   // ======================================================================
   // IHiveInspectionHiveHistoryQueries Methods
   // ======================================================================
-  findAllByHiveId: jest.MockedFunction<(hiveId: string) => Promise<HiveInspectionServiceRetrievedDTO[]>> = jest.fn();
+  findAllByHiveId: MockedFunction<(hiveId: string) => Promise<HiveInspectionServiceRetrievedDTO[]>> = vi.fn();
 
-  findAllByHiveIdAndDateRange: jest.MockedFunction<(hiveId: string, startDate: Date, endDate: Date) => Promise<HiveInspectionServiceRetrievedDTO[]>> = jest.fn();
+  findAllByHiveIdAndDateRange: MockedFunction<(hiveId: string, startDate: Date, endDate: Date) => Promise<HiveInspectionServiceRetrievedDTO[]>> = vi.fn();
 
-  updateInHive: jest.MockedFunction<(inspectionId: string, hiveId: string, inspection: HiveInspectionServiceUpdateDTO) => Promise<[number, HiveInspectionServiceRetrievedDTO[]]>> =
-    jest.fn();
+  updateInHive: MockedFunction<(inspectionId: string, hiveId: string, inspection: HiveInspectionServiceUpdateDTO) => Promise<[number, HiveInspectionServiceRetrievedDTO[]]>> =
+    vi.fn();
 
-  deleteInHive: jest.MockedFunction<(inspectionId: string, hiveId: string) => Promise<number>> = jest.fn();
+  deleteInHive: MockedFunction<(inspectionId: string, hiveId: string) => Promise<number>> = vi.fn();
 
   // ======================================================================
   // IHiveInspectionSecurityQueries Methods
   // ======================================================================
-  findHiveInspectionByMajorInspectionLocationAndUser: jest.MockedFunction<
+  findHiveInspectionByMajorInspectionLocationAndUser: MockedFunction<
     (hiveInspectionId: string, majorInspectionId: string, locationId: string, userId: string) => Promise<HiveInspectionServiceRetrievedDTO | null>
-  > = jest.fn();
+  > = vi.fn();
 
-  findHiveInspectionByHiveLocationAndUser: jest.MockedFunction<
+  findHiveInspectionByHiveLocationAndUser: MockedFunction<
     (inspectionId: string, hiveId: string, locationId: string, userId: string) => Promise<HiveInspectionServiceRetrievedDTO | null>
-  > = jest.fn();
+  > = vi.fn();
 
   // ======================================================================
   // Helper properties and static methods

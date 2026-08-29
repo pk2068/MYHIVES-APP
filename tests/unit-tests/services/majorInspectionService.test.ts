@@ -2,7 +2,7 @@ import { MajorInspectionService } from '../../../src/services/major-inspection-s
 import { MockMajorInspectionRepository } from '../mocks/MockMajorInspectionRepository.ts';
 import { IMajorInspectionRepository } from '../../../src/repositories/interfaces/i-major-inspection-repository.ts';
 import { MajorInspectionServiceCreateDTO, MajorInspectionServiceRetrievedDTO, MajorInspectionServiceUpdateDTO } from '../../../src/services/dto/major-inspection-service.dto.ts';
-import { beforeEach, describe, it, expect, jest } from '@jest/globals';
+import { beforeEach, describe, it, expect, vi, MockedFunction } from 'vitest';
 
 // --- MOCK DATA ---
 const MOCK_USER_ID = MockMajorInspectionRepository.mockUserId;
@@ -11,12 +11,12 @@ const MOCK_INSPECTION_ID = MockMajorInspectionRepository.mockMajorInspectionId;
 const MOCK_INSPECTION_RETRIEVED = MockMajorInspectionRepository.mockInspectionRetrieved;
 const MOCK_INSPECTION_CREATED_DATA: MajorInspectionServiceCreateDTO = MockMajorInspectionRepository.mockInspectionCreated;
 const MOCK_INSPECTION_UPDATE_DATA: MajorInspectionServiceUpdateDTO = {
-  description: 'Updated Test Description',
+  general_notes: 'Updated Test Description',
   location_id: MOCK_LOCATION_ID,
 };
 const MOCK_INSPECTION_LIST: MajorInspectionServiceRetrievedDTO[] = [
   MOCK_INSPECTION_RETRIEVED,
-  { ...MOCK_INSPECTION_RETRIEVED, major_inspection_id: 'inspection-uuid-999', description: 'Summer Check' },
+  { ...MOCK_INSPECTION_RETRIEVED, major_inspection_id: 'inspection-uuid-999', general_notes: 'Summer Check' },
 ];
 
 describe('MajorInspectionService testing', () => {
@@ -28,7 +28,7 @@ describe('MajorInspectionService testing', () => {
     mockRepository = MockMajorInspectionRepository.createMockInstance();
     // The service must be initialized with the mocked repository (Dependency Injection)
     majorInspectionService = new MajorInspectionService(mockRepository as IMajorInspectionRepository);
-    jest.clearAllMocks(); // Clear call counts on the mock functions
+    vi.clearAllMocks(); // Clear call counts on the mock functions
   });
 
   // ------------------------------------------------------------------
@@ -105,7 +105,7 @@ describe('MajorInspectionService testing', () => {
         expect(mockRepository.create).toHaveBeenCalledWith(
           expect.objectContaining({
             location_id: MOCK_LOCATION_ID,
-            inspection_type: MOCK_INSPECTION_CREATED_DATA.inspection_type,
+            general_notes: MOCK_INSPECTION_CREATED_DATA.general_notes,
           })
         );
         expect(result).toEqual(MOCK_INSPECTION_RETRIEVED);

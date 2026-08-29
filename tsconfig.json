@@ -1,18 +1,15 @@
 {
   "compilerOptions": {
-    /* Language and Env */
-    "target": "ES2022", // Targeting modern Node.js features
-    "lib": ["ES2022"], // Include modern library definitions
-    "module": "NodeNext", // Crucial for Node.js ESM resolution
-    "rootDir": "./src", // Your source code lives here
-    "outDir": "./dist", // Compiled JavaScript will go here
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "NodeNext",
+    "rootDir": "./src",
+    "outDir": "./dist",
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
 
-    /* Module Resolution */
-    "moduleResolution": "NodeNext", // Use Node.js's ESM resolution algorithm
+    "moduleResolution": "NodeNext",
     "paths": {
-      // Define your path aliases for cleaner imports
       "#config/*": ["./src/config/*"],
       "#controllers/*": ["./src/controllers/*"],
       "#database/*": ["./src/database/*"],
@@ -23,55 +20,27 @@
       "@types/*": ["./src/types/*"],
       "#utils/*": ["./src/utils/*"]
     },
-    "allowImportingTsExtensions": false, // Allow .ts extensions in imports during development
-    "resolveJsonModule": true, // Allow importing .json files
+    "allowImportingTsExtensions": false,
+    "resolveJsonModule": true,
     "isolatedModules": true,
 
-    /* Emit */
-    "noEmitOnError": true, // Don't emit output if there are errors
-    "sourceMap": true, // Generate source maps for debugging
-    "declaration": true, // Generate .d.ts files for type checking
+    "noEmitOnError": true,
+    "sourceMap": true,
+    "declaration": true,
 
-    /* Interop */
-    "esModuleInterop": true, // Enables `allowSyntheticDefaultImports` and `__esModule` interop
-    "forceConsistentCasingInFileNames": true, // Disallow inconsistently-cased file names
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
 
-    /* Type Checking */
-    "strict": true, // Enable all strict type-checking options
+    "strict": true,
     "noImplicitAny": true,
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,
 
-    /* Advanced Options */
-    "skipLibCheck": true, // Skip type checking of declaration files
-    "types": ["node"],
-    "typeRoots": ["./node_modules/@types", "./src/types"] // Add custom types
+    "skipLibCheck": true,
+    "types": ["node"]
   },
-  "include": ["src/**/*.ts", "src/**/*.d.ts", "src/summarize-src.ts"], // Include all TypeScript files in src
-  "exclude": ["node_modules", "dist"] // Exclude node_modules and the output directory
+  "include": ["src/**/*.ts", "src/**/*.d.ts", "src/summarize-src.ts"],
+  "exclude": ["node_modules", "dist"]
 }
-// {
-//   "compilerOptions": {
-//     "target": "ES2022",
-//     "module": "NodeNext",
-//     "moduleResolution": "NodeNext",
-//     "strict": true,
-//     "esModuleInterop": true,
-//     "skipLibCheck": true,
-//     "forceConsistentCasingInFileNames": true,
-//     "resolveJsonModule": true, // Often useful for importing JSON directly
-//     "sourceMap": true,
-//     "declaration": true, // If you plan to publish types
-//     "outDir": "./dist",
-//     "rootDir": "./src"
-//   },
-//   "include": ["src"],
-//   "exclude": ["node_modules", "dist"],
-//   "ts-node": {
-//     // <--- ADD THIS BLOCK
-//     "esm": true,
-//     "experimentalSpecifierResolution": "node"
-//   }
-// }

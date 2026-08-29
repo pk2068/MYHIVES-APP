@@ -2,7 +2,7 @@
 import { AdminService } from '../../../src/services/admin-service.ts';
 import { MockAdminRepository } from '../mocks/MockAdminRepository.ts';
 import { AdminUserRetrievedDTO, RoleRetrievedDTO, UserRoleLinkDTO, UserRoleRetrievedDTO } from '../../../src/services/dto/admin-role-service.dto.ts';
-import { jest } from '@jest/globals';
+import { vi, describe, beforeAll, beforeEach, it, expect, afterAll, afterEach } from 'vitest';
 //import { mock } from 'node:test';
 
 describe('AdminService - Full Suite', () => {
@@ -332,10 +332,10 @@ describe('AdminService - Full Suite', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   afterAll(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
   });
 });

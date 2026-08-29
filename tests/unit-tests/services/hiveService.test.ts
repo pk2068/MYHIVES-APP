@@ -3,7 +3,7 @@ import { MockHiveRepository } from '../mocks/MockHiveRepository.ts'; // Assuming
 import { IHiveRepository } from '../../../src/repositories/interfaces/i-hive-repository.ts';
 import { HiveServiceCreateDTO, HiveServiceRetrievedDTO, HiveServiceUpdateDTO } from '../../../src/services/dto/hive-service.dto.ts'; // Assuming you have DTOs for the service
 import httpStatus from 'http-status';
-import { beforeEach, describe, it, expect, jest } from '@jest/globals';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 
 // --- MOCK DATA ---
 const MOCK_USER_ID = MockHiveRepository.mockHiveId; //'user-7890';
@@ -19,7 +19,7 @@ const MOCK_HIVE_UPDATED_AFTER = MockHiveRepository.mockHiveUpdatedAfter;
 const MOCK_HIVE: HiveServiceRetrievedDTO = {
   hive_id: MOCK_HIVE_ID,
   location_id: MOCK_LOCATION_ID,
-  hive_number: 'Hive 1A',
+  hive_name: 'Hive 1A',
   description: 'First Langstroth hive at test location',
   supers_count: 2,
   brood_frames_count: 10,
@@ -30,7 +30,7 @@ const MOCK_HIVE: HiveServiceRetrievedDTO = {
 const MOCK_HIVE2: HiveServiceRetrievedDTO = {
   hive_id: `${MOCK_HIVE_ID}-2`,
   location_id: MOCK_LOCATION_ID,
-  hive_number: `Hive 2A`,
+  hive_name: `Hive 2A`,
   description: 'First Langstroth hive at test location',
   supers_count: 5,
   brood_frames_count: 8,
@@ -65,7 +65,7 @@ describe('HiveService', () => {
     hiveService = new HiveService(mockHiveRepository);
 
     // 3. Clear all mock calls before each test (best practice with spies)
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   // ------------------------------------------------------------------
@@ -76,7 +76,7 @@ describe('HiveService', () => {
       // Arrange
       const expectedHives = [MOCK_HIVE, MOCK_HIVE2];
       // Spy on the repository method and mock its implementation
-      const findAllByLocationIdSpy = jest.spyOn(mockHiveRepository, 'findAllByLocationId').mockResolvedValue(expectedHives);
+      const findAllByLocationIdSpy = vi.spyOn(mockHiveRepository, 'findAllByLocationId').mockResolvedValue(expectedHives);
 
       // Act
       const result = await hiveService.getHivesByLocationId(MOCK_LOCATION_ID);
@@ -89,7 +89,7 @@ describe('HiveService', () => {
 
     it('should return an empty array if no hives are found', async () => {
       // Arrange
-      const findAllByLocationIdSpy = jest.spyOn(mockHiveRepository, 'findAllByLocationId').mockResolvedValue([]);
+      const findAllByLocationIdSpy = vi.spyOn(mockHiveRepository, 'findAllByLocationId').mockResolvedValue([]);
 
       // Act
       const result = await hiveService.getHivesByLocationId(MOCK_LOCATION_ID);
@@ -101,7 +101,7 @@ describe('HiveService', () => {
 
     it('should return an empty array if location is not existend', async () => {
       // Arrange
-      const findAllByLocationIdSpy = jest.spyOn(mockHiveRepository, 'findAllByLocationId').mockResolvedValue([]);
+      const findAllByLocationIdSpy = vi.spyOn(mockHiveRepository, 'findAllByLocationId').mockResolvedValue([]);
 
       // Act
       const result = await hiveService.getHivesByLocationId('non-existent-location-id');
@@ -118,10 +118,10 @@ describe('HiveService', () => {
   describe('getHiveById', () => {
     it('should return the hive when found', async () => {
       // Arrange
-      const findByIdSpy = jest.spyOn(mockHiveRepository, 'findById').mockResolvedValue(MOCK_HIVE_RETRIEVED);
+      const findByIdSpy = vi.spyOn(mockHiveRepository, 'findById').mockResolvedValue(MOCK_HIVE_RETRIEVED);
 
       // Act
-      const result = await hiveService.getHiveById(MOCK_HIVE_RETRIEVED.location_id, MOCK_HIVE_RETRIEVED.hive_id);
+      const result = await hiveService.getHiveById(MOCK_HIVE_RETRIEVED.location_id, MOCK_HIVE_RETRIEVED.hive_id!);
 
       // Assert
       expect(findByIdSpy).toHaveBeenCalledWith(MOCK_HIVE_RETRIEVED.hive_id, MOCK_HIVE_RETRIEVED.location_id);
@@ -130,7 +130,7 @@ describe('HiveService', () => {
 
     it('should return null if the hive is not found ', async () => {
       // Arrange
-      const findByIdSpy = jest.spyOn(mockHiveRepository, 'findById').mockResolvedValue(null);
+      const findByIdSpy = vi.spyOn(mockHiveRepository, 'findById').mockResolvedValue(null);
 
       // Act
       const result = await hiveService.getHiveById(MOCK_LOCATION_ID, 'non-existent-hive-id');
@@ -148,7 +148,7 @@ describe('HiveService', () => {
     it('should successfully create and return a new hive', async () => {
       // Arrange
 
-      const createSpy = jest.spyOn(mockHiveRepository, 'create').mockResolvedValue(MOCK_HIVE_CREATED_AFTER);
+      const createSpy = vi.spyOn(mockHiveRepository, 'create').mockResolvedValue(MOCK_HIVE_CREATED_AFTER);
 
       // Act
       const result = await hiveService.createHive(MOCK_HIVE_CREATED);
@@ -171,12 +171,12 @@ describe('HiveService', () => {
       // Arrange
       // const updatedHive = { ...MOCK_HIVE, ...MOCK_HIVE_UPDATE_DATA, updated_at: new Date() };
       // 1. Mock the findById call to ensure the hive exists and is owned
-      const findByIdSpy = jest.spyOn(mockHiveRepository, 'findById').mockResolvedValue(MOCK_HIVE_UPDATED_AFTER);
+      const findByIdSpy = vi.spyOn(mockHiveRepository, 'findById').mockResolvedValue(MOCK_HIVE_UPDATED_AFTER);
       // 2. Mock the update call (which usually returns [count, [updatedObject]])
-      const updateSpy = jest.spyOn(mockHiveRepository, 'update').mockResolvedValue([1, [MOCK_HIVE_UPDATED_AFTER]]);
+      const updateSpy = vi.spyOn(mockHiveRepository, 'update').mockResolvedValue([1, [MOCK_HIVE_UPDATED_AFTER]]);
 
       // Act
-      const result = await hiveService.updateHive(MOCK_HIVE_UPDATED_AFTER.hive_id, MOCK_HIVE_UPDATE);
+      const result = await hiveService.updateHive(MOCK_HIVE_UPDATED_AFTER.hive_id!, MOCK_HIVE_UPDATE);
 
       // Assert
       expect(findByIdSpy).toHaveBeenCalledWith(MOCK_HIVE_UPDATED_AFTER.hive_id);
@@ -186,8 +186,8 @@ describe('HiveService', () => {
 
     it('should return null if the hive to update is not found', async () => {
       // Arrange
-      const findByIdSpy = jest.spyOn(mockHiveRepository, 'findById').mockResolvedValue(null);
-      const updateSpy = jest.spyOn(mockHiveRepository, 'update'); // Should not be called
+      const findByIdSpy = vi.spyOn(mockHiveRepository, 'findById').mockResolvedValue(null);
+      const updateSpy = vi.spyOn(mockHiveRepository, 'update'); // Should not be called
 
       // Act
       const result = await hiveService.updateHive('non-existent-id', MOCK_HIVE_UPDATE);
@@ -206,7 +206,7 @@ describe('HiveService', () => {
     it('should return true if the hive is successfully deleted', async () => {
       // Arrange
       // Mock the delete method to return a count of deleted rows (1 for success)
-      const deleteSpy = jest.spyOn(mockHiveRepository, 'delete').mockResolvedValue(1);
+      const deleteSpy = vi.spyOn(mockHiveRepository, 'delete').mockResolvedValue(1);
 
       // Act
       const result = await hiveService.deleteHive(MOCK_LOCATION_ID, MOCK_HIVE_ID);
@@ -219,7 +219,7 @@ describe('HiveService', () => {
     it('should return false if the hive was not found or not owned', async () => {
       // Arrange
       // Mock the delete method to return 0 deleted rows
-      const deleteSpy = jest.spyOn(mockHiveRepository, 'delete').mockResolvedValue(0);
+      const deleteSpy = vi.spyOn(mockHiveRepository, 'delete').mockResolvedValue(0);
 
       // Act
       const result = await hiveService.deleteHive('non-existent-location-id', 'non-existent-hive-id');

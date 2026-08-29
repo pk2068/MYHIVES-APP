@@ -1,6 +1,6 @@
 // filepath: integration-tests\api\userApi.test.ts
 // filepath: tests/integration-tests/api/userApi.test.ts
-import { describe, it, expect } from '@jest/globals';
+import { describe, it, expect } from 'vitest';
 import request from 'supertest';
 import app from '../../../src/appExpressInstance.js';
 
@@ -87,13 +87,15 @@ describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
 
 
 // filepath: integration-tests\setup.ts
-import { beforeAll, beforeEach, afterAll } from '@jest/globals';
-import { sequelizeInstance } from '../../src/database/connect'; // Y
+import { beforeAll, beforeEach, afterAll } from 'vitest';
+import { sequelizeInstance } from '../../src/database/connect.js'; // Y
+import { connectDB } from '../../src/database/connect.js'; // You might need to adjust the path based on your project structure
 
 beforeAll(async () => {
   // Establish and verify the connection to db_test on port 5433
   // Use db.connect() if using raw 'pg' Pool
-  await sequelizeInstance.authenticate();
+  //await sequelizeInstance.authenticate();
+  await connectDB();
 });
 
 beforeEach(async () => {
@@ -108,144 +110,8 @@ beforeEach(async () => {
 afterAll(async () => {
   // Terminate the connection pool so Jest exits cleanly without hanging
   // Use db.end() if using raw 'pg' Pool
-  //await sequelizeInstance.close();
+  await sequelizeInstance.close();
 });
-
-
-// filepath: jest.config.int.js
-import dotenv from 'dotenv';
-import path from 'path';
-
-dotenv.config({ path: path.resolve(process.cwd(), '.env') });
-process.env.DB_PORT = process.env.DB_PORT_TEST || '5433';
-process.env.DB_NAME = 'myhives_db_test';
-process.env.NODE_ENV = 'test';
-
-/** @type {import('jest').Config} */
-const config = {
-  rootDir: '../',
-  testEnvironment: 'node',
-  testMatch: ['<rootDir>/tests/integration-tests/**/*.test.ts'],
-  setupFilesAfterEnv: ['<rootDir>/tests/integration-tests/setup.ts'],
-  forceExit: true,
-  maxWorkers: 1,
-
-  transformIgnorePatterns: [],
-
-  moduleNameMapper: {
-    // Alias matching with .js extension
-    '^#config/(.*)\\.js$': '<rootDir>/src/config/$1',
-    '^#controllers/(.*)\\.js$': '<rootDir>/src/controllers/$1',
-    '^#database/(.*)\\.js$': '<rootDir>/src/database/$1',
-    '^#middleware/(.*)\\.js$': '<rootDir>/src/middleware/$1',
-    '^#repositories/(.*)\\.js$': '<rootDir>/src/repositories/$1',
-    '^#routes/(.*)\\.js$': '<rootDir>/src/routes/$1',
-    '^#services/(.*)\\.js$': '<rootDir>/src/services/$1',
-    '^#types/(.*)\\.js$': '<rootDir>/src/types/$1',
-    '^#utils/(.*)\\.js$': '<rootDir>/src/utils/$1',
-
-    // Fallback without .js extension
-    '^#config/(.*)$': '<rootDir>/src/config/$1',
-    '^#controllers/(.*)$': '<rootDir>/src/controllers/$1',
-    '^#database/(.*)$': '<rootDir>/src/database/$1',
-    '^#middleware/(.*)$': '<rootDir>/src/middleware/$1',
-    '^#repositories/(.*)$': '<rootDir>/src/repositories/$1',
-    '^#routes/(.*)$': '<rootDir>/src/routes/$1',
-    '^#services/(.*)$': '<rootDir>/src/services/$1',
-    '^#types/(.*)$': '<rootDir>/src/types/$1',
-    '^#utils/(.*)$': '<rootDir>/src/utils/$1',
-
-
-    // Catch-all for any generic path alias or subpath import ending in .js
-    '^@/(.*)\\.js$': '<rootDir>/../src/$1',
-    '^@/(.*)$': '<rootDir>/../src/$1',
-    '^#(.*)\\.js$': '<rootDir>/../src/$1',
-    '^#(.*)$': '<rootDir>/../src/$1',
-    
-    // Strip .js from relative imports
-    '^(\\.{1,2}/.*)\\.js$': '$1',
-  },
-
-  transform: {
-    '^.+\\.ts$': [
-      '@swc/jest',
-      {
-        swcrc: false,
-        jsc: {
-          target: 'es2022',
-          parser: {
-            syntax: 'typescript',
-            tsx: false,
-            decorators: true,
-          },
-          transform: {
-            legacyDecorator: true,
-            decoratorMetadata: true,
-          },
-        },
-        module: {
-          type: 'commonjs',
-          noInterop: false,
-        },
-      },
-    ],
-  },
-
-  collectCoverageFrom: ['src/**/*.ts', '!src/**/*.d.ts'],
-};
-
-export default config;
-
-// filepath: jest.config.unit.ts
-import type { Config } from 'jest';
-
-const config: Config = {
-  rootDir: '../',
-  testEnvironment: 'node',
-  //   extensionsToTreatAsEsm: ['.ts'],
-  testMatch: ['<rootDir>/tests/unit-tests/**/*.test.ts', '<rootDir>/src/**/*.test.ts'],
-  transformIgnorePatterns: [],
-
-  moduleNameMapper: {
-    '^#config/(.*)$': '<rootDir>/src/config/$1',
-    '^#controllers/(.*)$': '<rootDir>/src/controllers/$1',
-    '^#database/(.*)$': '<rootDir>/src/database/$1',
-    '^#middleware/(.*)$': '<rootDir>/src/middleware/$1',
-    '^#repositories/(.*)$': '<rootDir>/src/repositories/$1',
-    '^#routes/(.*)$': '<rootDir>/src/routes/$1',
-    '^#services/(.*)$': '<rootDir>/src/services/$1',
-    '^#types/(.*)$': '<rootDir>/src/types/$1',
-    '^#utils/(.*)$': '<rootDir>/src/utils/$1',
-  },
-
-  transform: {
-    '^.+\\.ts$': [
-      '@swc/jest',
-      {
-        swcrc: false,
-        jsc: {
-          target: 'es2022',
-          parser: {
-            syntax: 'typescript',
-            tsx: false,
-            decorators: true,
-          },
-          transform: {
-            legacyDecorator: true,
-            decoratorMetadata: true,
-          },
-        },
-        module: {
-          type: 'es6',
-        },
-      },
-    ],
-  },
-
-  collectCoverageFrom: ['src/**/*.ts', '!src/**/*.d.ts'],
-};
-
-export default config;
 
 
 // filepath: summarize-test.ts
@@ -292,22 +158,22 @@ summarize();
 
 // filepath: unit-tests\mocks\MockAdminRepository.ts
 // filepath: test/unit-test/mocks/MockAdminRepository.ts
-import { jest } from '@jest/globals';
+import { jest } from 'vitest';
 import { IAdminRepository } from '../../../src/repositories/interfaces/i-admin-repository.js';
 import { RoleCreateDTO, RoleRetrievedDTO, AdminUserRetrievedDTO, UserRoleLinkDTO, UserRoleRetrievedDTO } from '../../../src/services/dto/admin-role-service.dto.js';
 
 export class MockAdminRepository implements IAdminRepository {
   // --- Role Management ---
-  createRole: jest.MockedFunction<(data: RoleCreateDTO) => Promise<RoleRetrievedDTO>> = jest.fn();
-  findAllRoles: jest.MockedFunction<() => Promise<RoleRetrievedDTO[]>> = jest.fn();
+  createRole: jest.MockedFunction<(data: RoleCreateDTO) => Promise<RoleRetrievedDTO>> = vi.fn();
+  findAllRoles: jest.MockedFunction<() => Promise<RoleRetrievedDTO[]>> = vi.fn();
 
   // --- User Management ---
-  findAllUsersWithRoles: jest.MockedFunction<() => Promise<AdminUserRetrievedDTO[]>> = jest.fn();
-  findUserById: jest.MockedFunction<(id: string) => Promise<AdminUserRetrievedDTO | null>> = jest.fn();
+  findAllUsersWithRoles: jest.MockedFunction<() => Promise<AdminUserRetrievedDTO[]>> = vi.fn();
+  findUserById: jest.MockedFunction<(id: string) => Promise<AdminUserRetrievedDTO | null>> = vi.fn();
 
   // --- User-Role Management ---
-  assignRoleToUser: jest.MockedFunction<(link: UserRoleLinkDTO) => Promise<UserRoleRetrievedDTO>> = jest.fn();
-  removeUserRole: jest.MockedFunction<(userId: string, roleId: string) => Promise<boolean>> = jest.fn();
+  assignRoleToUser: jest.MockedFunction<(link: UserRoleLinkDTO) => Promise<UserRoleRetrievedDTO>> = vi.fn();
+  removeUserRole: jest.MockedFunction<(userId: string, roleId: string) => Promise<boolean>> = vi.fn();
 
   /**
    * Static helper to create a fresh instance of the mock repository.
@@ -340,7 +206,7 @@ import {
   IHiveInspectionHiveHistoryQueries,
   IHiveInspectionSecurityQueries,
 } from '../../../src/repositories/interfaces/i-hive-inspection-repository.js';
-import { jest } from '@jest/globals';
+import { vi, Mocked, MockedFunction } from 'vitest';
 
 // Mock data constants
 const userId = 'user-uuid-123';
@@ -353,7 +219,7 @@ const mockHiveInspectionRetrieved: HiveInspectionServiceRetrievedDTO = {
   hive_inspection_id: hiveInspectionId,
   hive_id: hiveId,
   major_inspection_id: majorInspectionId,
-  inspection_time: new Date('2023-01-01T10:30:00Z'),
+  inspection_time: '2023-01-01T00:00:00Z',
   colony_health_status_id: 1,
   num_chambers: 1,
   brood_frames_count: 6,
@@ -386,7 +252,7 @@ const mockHiveInspectionRetrieved: HiveInspectionServiceRetrievedDTO = {
 const mockHiveInspectionCreationData: HiveInspectionServiceCreateDTO = {
   hive_id: 'mock-hive-1',
   major_inspection_id: 'mock-major-1',
-  inspection_date: new Date('2023-01-01'),
+  inspection_time: '2023-01-01T00:00:00Z',
   colony_health_status_id: 1,
   num_chambers: 1,
   brood_frames_count: 6,
@@ -424,49 +290,49 @@ export class MockHiveInspectionRepository implements IHiveInspectionRepository {
   // ======================================================================
   // IHiveInspectionCRUD Methods
   // ======================================================================
-  create: jest.MockedFunction<(inspection: HiveInspectionServiceCreateDTO) => Promise<HiveInspectionServiceRetrievedDTO>> = jest.fn();
+  create: MockedFunction<(inspection: HiveInspectionServiceCreateDTO) => Promise<HiveInspectionServiceRetrievedDTO>> = vi.fn();
 
-  findById: jest.MockedFunction<(inspectionId: string) => Promise<HiveInspectionServiceRetrievedDTO | null>> = jest.fn();
+  findById: MockedFunction<(inspectionId: string) => Promise<HiveInspectionServiceRetrievedDTO | null>> = vi.fn();
 
-  update: jest.MockedFunction<(inspectionId: string, inspection: HiveInspectionServiceUpdateDTO) => Promise<[number, HiveInspectionServiceRetrievedDTO[]]>> = jest.fn();
+  update: MockedFunction<(inspectionId: string, inspection: HiveInspectionServiceUpdateDTO) => Promise<[number, HiveInspectionServiceRetrievedDTO[]]>> = vi.fn();
 
-  delete: jest.MockedFunction<(inspectionId: string) => Promise<number>> = jest.fn();
+  delete: MockedFunction<(inspectionId: string) => Promise<number>> = vi.fn();
 
   // ======================================================================
   // IHiveInspectionMajorInspectionQueries Methods
   // ======================================================================
-  findByIdInMajorInspection: jest.MockedFunction<(inspectionId: string, majorInspectionId: string) => Promise<HiveInspectionServiceRetrievedDTO | null>> = jest.fn();
+  findByIdInMajorInspection: MockedFunction<(inspectionId: string, majorInspectionId: string) => Promise<HiveInspectionServiceRetrievedDTO | null>> = vi.fn();
 
-  findAllByMajorInspectionId: jest.MockedFunction<(majorInspectionId: string) => Promise<HiveInspectionServiceRetrievedDTO[]>> = jest.fn();
+  findAllByMajorInspectionId: MockedFunction<(majorInspectionId: string) => Promise<HiveInspectionServiceRetrievedDTO[]>> = vi.fn();
 
-  updateInMajorInspection: jest.MockedFunction<
+  updateInMajorInspection: MockedFunction<
     (inspectionId: string, majorInspectionId: string, inspection: HiveInspectionServiceUpdateDTO) => Promise<[number, HiveInspectionServiceRetrievedDTO[]]>
-  > = jest.fn();
+  > = vi.fn();
 
-  deleteInMajorInspection: jest.MockedFunction<(inspectionId: string, majorInspectionId: string) => Promise<number>> = jest.fn();
+  deleteInMajorInspection: MockedFunction<(inspectionId: string, majorInspectionId: string) => Promise<number>> = vi.fn();
 
   // ======================================================================
   // IHiveInspectionHiveHistoryQueries Methods
   // ======================================================================
-  findAllByHiveId: jest.MockedFunction<(hiveId: string) => Promise<HiveInspectionServiceRetrievedDTO[]>> = jest.fn();
+  findAllByHiveId: MockedFunction<(hiveId: string) => Promise<HiveInspectionServiceRetrievedDTO[]>> = vi.fn();
 
-  findAllByHiveIdAndDateRange: jest.MockedFunction<(hiveId: string, startDate: Date, endDate: Date) => Promise<HiveInspectionServiceRetrievedDTO[]>> = jest.fn();
+  findAllByHiveIdAndDateRange: MockedFunction<(hiveId: string, startDate: Date, endDate: Date) => Promise<HiveInspectionServiceRetrievedDTO[]>> = vi.fn();
 
-  updateInHive: jest.MockedFunction<(inspectionId: string, hiveId: string, inspection: HiveInspectionServiceUpdateDTO) => Promise<[number, HiveInspectionServiceRetrievedDTO[]]>> =
-    jest.fn();
+  updateInHive: MockedFunction<(inspectionId: string, hiveId: string, inspection: HiveInspectionServiceUpdateDTO) => Promise<[number, HiveInspectionServiceRetrievedDTO[]]>> =
+    vi.fn();
 
-  deleteInHive: jest.MockedFunction<(inspectionId: string, hiveId: string) => Promise<number>> = jest.fn();
+  deleteInHive: MockedFunction<(inspectionId: string, hiveId: string) => Promise<number>> = vi.fn();
 
   // ======================================================================
   // IHiveInspectionSecurityQueries Methods
   // ======================================================================
-  findHiveInspectionByMajorInspectionLocationAndUser: jest.MockedFunction<
+  findHiveInspectionByMajorInspectionLocationAndUser: MockedFunction<
     (hiveInspectionId: string, majorInspectionId: string, locationId: string, userId: string) => Promise<HiveInspectionServiceRetrievedDTO | null>
-  > = jest.fn();
+  > = vi.fn();
 
-  findHiveInspectionByHiveLocationAndUser: jest.MockedFunction<
+  findHiveInspectionByHiveLocationAndUser: MockedFunction<
     (inspectionId: string, hiveId: string, locationId: string, userId: string) => Promise<HiveInspectionServiceRetrievedDTO | null>
-  > = jest.fn();
+  > = vi.fn();
 
   // ======================================================================
   // Helper properties and static methods
@@ -523,7 +389,7 @@ export class MockHiveInspectionRepository implements IHiveInspectionRepository {
 
 // filepath: unit-tests\mocks\MockHiveRepository.ts
 import { IHiveRepository } from '../../../src/repositories/interfaces/i-hive-repository.js';
-import { jest } from '@jest/globals';
+import { jest } from 'vitest';
 import { HiveServiceRetrievedDTO, HiveServiceCreateDTO, HiveServiceUpdateDTO } from '../../../src/services/dto/hive-service.dto.js';
 
 const hiveId = 'hive-uuid-123';
@@ -568,12 +434,12 @@ const mockHiveUpdatedAfter: HiveServiceRetrievedDTO = {
 
 // Implement the interface with Jest mock functions
 export class MockHiveRepository implements IHiveRepository {
-  create: jest.MockedFunction<(hive: HiveServiceCreateDTO) => Promise<HiveServiceRetrievedDTO>> = jest.fn();
-  update: jest.MockedFunction<(id: string, hive: HiveServiceUpdateDTO) => Promise<[number, HiveServiceRetrievedDTO[]]>> = jest.fn();
-  findById: jest.MockedFunction<(hiveId: string, locationId?: string) => Promise<HiveServiceRetrievedDTO | null>> = jest.fn();
-  findAllByLocationId: jest.MockedFunction<(locationId: string) => Promise<HiveServiceRetrievedDTO[]>> = jest.fn();
-  delete: jest.MockedFunction<(id: string, locationId?: string) => Promise<number>> = jest.fn();
-  deleteAll: jest.MockedFunction<(locationId: string) => Promise<number>> = jest.fn();
+  create: jest.MockedFunction<(hive: HiveServiceCreateDTO) => Promise<HiveServiceRetrievedDTO>> = vi.fn();
+  update: jest.MockedFunction<(id: string, hive: HiveServiceUpdateDTO) => Promise<[number, HiveServiceRetrievedDTO[]]>> = vi.fn();
+  findById: jest.MockedFunction<(hiveId: string, locationId?: string) => Promise<HiveServiceRetrievedDTO | null>> = vi.fn();
+  findAllByLocationId: jest.MockedFunction<(locationId: string) => Promise<HiveServiceRetrievedDTO[]>> = vi.fn();
+  delete: jest.MockedFunction<(id: string, locationId?: string) => Promise<number>> = vi.fn();
+  deleteAll: jest.MockedFunction<(locationId: string) => Promise<number>> = vi.fn();
 
   // Helper properties and methods for test setup
   public static mockHiveRetrieved = mockHiveRetrieved;
@@ -605,7 +471,7 @@ export class MockHiveRepository implements IHiveRepository {
 
 
 // filepath: unit-tests\mocks\MockLocationRepository.ts
-import { jest } from '@jest/globals';
+import { jest } from 'vitest';
 import { ILocationRepository } from '../../../src/repositories/interfaces/i-location-repository.ts';
 import { LocationServiceCreateDTO, LocationServiceUpdateDTO, LocationServiceRetrievedDTO } from '../../../src/services/dto/location-service.dto.ts';
 // --- Interfaces for Location DTOs (Mimicking the service DTOs) ---
@@ -669,11 +535,11 @@ export class MockLocationRepository implements ILocationRepository {
   static mockLocationId = mockLocationId;
 
   // Jest Mocks for Repository methods
-  create: jest.MockedFunction<(location: LocationServiceCreateDTO) => Promise<LocationServiceRetrievedDTO>> = jest.fn();
-  findById: jest.MockedFunction<(id: string) => Promise<LocationServiceRetrievedDTO | null>> = jest.fn();
-  findAllByUserId: jest.MockedFunction<(userId: string) => Promise<LocationServiceRetrievedDTO[]>> = jest.fn();
-  update: jest.MockedFunction<(id: string, location: LocationServiceUpdateDTO) => Promise<[number, LocationServiceRetrievedDTO[]]>> = jest.fn();
-  delete: jest.MockedFunction<(id: string) => Promise<number>> = jest.fn();
+  create: jest.MockedFunction<(location: LocationServiceCreateDTO) => Promise<LocationServiceRetrievedDTO>> = vi.fn();
+  findById: jest.MockedFunction<(id: string) => Promise<LocationServiceRetrievedDTO | null>> = vi.fn();
+  findAllByUserId: jest.MockedFunction<(userId: string) => Promise<LocationServiceRetrievedDTO[]>> = vi.fn();
+  update: jest.MockedFunction<(id: string, location: LocationServiceUpdateDTO) => Promise<[number, LocationServiceRetrievedDTO[]]>> = vi.fn();
+  delete: jest.MockedFunction<(id: string) => Promise<number>> = vi.fn();
   //create = jest.fn<ILocationRepository['create']>();
   //readById = jest.fn<ILocationRepository['readById']>();
   // readAllByUserId = jest.fn<ILocationRepository['readAllByUserId']>();
@@ -693,12 +559,8 @@ export class MockLocationRepository implements ILocationRepository {
 // tests/unit-tests/mocks/MockMajorInspectionRepository.ts
 
 import { IMajorInspectionRepository } from '../../../src/repositories/interfaces/i-major-inspection-repository.js';
-import {
-  MajorInspectionServiceRetrievedDTO,
-  MajorInspectionServiceCreateDTO,
-  MajorInspectionServiceUpdateDTO,
-} from '../../../src/services/dto/major-inspection-service.dto.js';
-import { jest } from '@jest/globals';
+import { MajorInspectionServiceRetrievedDTO, MajorInspectionServiceCreateDTO, MajorInspectionServiceUpdateDTO } from '../../../src/services/dto/major-inspection-service.dto.js';
+import { jest } from 'vitest';
 
 const inspectionId = 'major-inspection-uuid-789';
 const locationId = 'location-uuid-456';
@@ -729,19 +591,18 @@ const mockInspectionUpdated: MajorInspectionServiceUpdateDTO = {
 // Implement the interface with Jest mock functions
 export class MockMajorInspectionRepository implements IMajorInspectionRepository {
   // CRUD Methods
-  create: jest.MockedFunction<(inspection: MajorInspectionServiceCreateDTO) => Promise<MajorInspectionServiceRetrievedDTO>> = jest.fn();
+  create: jest.MockedFunction<(inspection: MajorInspectionServiceCreateDTO) => Promise<MajorInspectionServiceRetrievedDTO>> = vi.fn();
   update: jest.MockedFunction<
     (majorInspectionId: string, locationId: string, inspection: MajorInspectionServiceUpdateDTO) => Promise<[number, MajorInspectionServiceRetrievedDTO[]]>
-  > = jest.fn();
+  > = vi.fn();
 
-  findById: jest.MockedFunction<(majorInspectionId: string, locationId?: string) => Promise<MajorInspectionServiceRetrievedDTO | null>> = jest.fn();
-  findAllByLocationId: jest.MockedFunction<(locationId: string) => Promise<MajorInspectionServiceRetrievedDTO[]>> = jest.fn();
-  delete: jest.MockedFunction<(majorInspectionId: string, locationId?: string) => Promise<number>> = jest.fn();
+  findById: jest.MockedFunction<(majorInspectionId: string, locationId?: string) => Promise<MajorInspectionServiceRetrievedDTO | null>> = vi.fn();
+  findAllByLocationId: jest.MockedFunction<(locationId: string) => Promise<MajorInspectionServiceRetrievedDTO[]>> = vi.fn();
+  delete: jest.MockedFunction<(majorInspectionId: string, locationId?: string) => Promise<number>> = vi.fn();
 
   // Custom Ownership Check Method (For service to call before some operations, or for full ownership check)
-  findInspectionByLocationAndUser: jest.MockedFunction<
-    (majorInspectionId: string, locationId: string, userId: string) => Promise<MajorInspectionServiceRetrievedDTO | null>
-  > = jest.fn();
+  findInspectionByLocationAndUser: jest.MockedFunction<(majorInspectionId: string, locationId: string, userId: string) => Promise<MajorInspectionServiceRetrievedDTO | null>> =
+    vi.fn();
 
   // Helper properties and methods for test setup
   public static mockInspectionRetrieved = mockInspectionRetrieved;
@@ -775,7 +636,7 @@ export class MockMajorInspectionRepository implements IMajorInspectionRepository
 //import { IUserRepository } from '../../../src/repositories/interfaces/IUserRepository.js';
 import { IUserRepository } from '../../../src/repositories/interfaces/i-user-repository.js';
 import { UserRetrievedDTO, UserCreationDTO, UserUpdateDTO } from '../../../src/services/dto/user-service.dto.js';
-import { jest } from '@jest/globals';
+import { jest } from 'vitest';
 
 // Define the shape of a mock user for testing purposes
 const mockUser: UserRetrievedDTO = {
@@ -791,24 +652,24 @@ const mockUser: UserRetrievedDTO = {
 
 // Implement the interface with Jest mock functions
 export class MockUserRepository implements IUserRepository {
-  // Use jest.fn() for methods you want to track or control
+  // Use vi.fn() for methods you want to track or control
 
   // readByEmail must return Promise<UserRetrievedDTO | null>
-  readByEmail: jest.MockedFunction<(email: string) => Promise<UserRetrievedDTO | null>> = jest.fn();
+  readByEmail: jest.MockedFunction<(email: string) => Promise<UserRetrievedDTO | null>> = vi.fn();
 
-  readById: jest.MockedFunction<(id: string) => Promise<UserRetrievedDTO | null>> = jest.fn();
+  readById: jest.MockedFunction<(id: string) => Promise<UserRetrievedDTO | null>> = vi.fn();
 
-  create: jest.MockedFunction<(data: UserCreationDTO) => Promise<UserRetrievedDTO>> = jest.fn();
+  create: jest.MockedFunction<(data: UserCreationDTO) => Promise<UserRetrievedDTO>> = vi.fn();
 
-  readAll: jest.MockedFunction<() => Promise<UserRetrievedDTO[]>> = jest.fn();
+  readAll: jest.MockedFunction<() => Promise<UserRetrievedDTO[]>> = vi.fn();
 
-  update: jest.MockedFunction<(id: string, data: UserUpdateDTO) => Promise<[number, UserRetrievedDTO[]]>> = jest.fn();
+  update: jest.MockedFunction<(id: string, data: UserUpdateDTO) => Promise<[number, UserRetrievedDTO[]]>> = vi.fn();
 
-  delete: jest.MockedFunction<(id: string) => Promise<number>> = jest.fn();
+  delete: jest.MockedFunction<(id: string) => Promise<number>> = vi.fn();
 
-  findUserWithRoles: jest.MockedFunction<(email: string) => Promise<UserRetrievedDTO | null>> = jest.fn();
+  findUserWithRoles: jest.MockedFunction<(email: string) => Promise<UserRetrievedDTO | null>> = vi.fn();
 
-  readByGoogleId: jest.MockedFunction<(googleId: string) => Promise<UserRetrievedDTO | null>> = jest.fn();
+  readByGoogleId: jest.MockedFunction<(googleId: string) => Promise<UserRetrievedDTO | null>> = vi.fn();
 
   // Helper properties and methods for test setup
   public static mockUser = mockUser;
@@ -838,7 +699,7 @@ export class MockUserRepository implements IUserRepository {
 import { AdminService } from '../../../src/services/admin-service.ts';
 import { MockAdminRepository } from '../mocks/MockAdminRepository.ts';
 import { AdminUserRetrievedDTO, RoleRetrievedDTO, UserRoleLinkDTO, UserRoleRetrievedDTO } from '../../../src/services/dto/admin-role-service.dto.ts';
-import { jest } from '@jest/globals';
+import { jest } from 'vitest';
 //import { mock } from 'node:test';
 
 describe('AdminService - Full Suite', () => {
@@ -1187,14 +1048,15 @@ import { MajorInspectionService } from '../../../src/services/major-inspection-s
 // import { HiveInspectionServiceCreateDTO, HiveInspectionServiceRetrievedDTO, HiveInspectionServiceUpdateDTO } from '../../../src/services/dto/hive-inspection-service.dto.ts';
 import { MockHiveInspectionRepository } from '../mocks/MockHiveInspectionRepository.ts'; // Adjust path as needed
 
-import { beforeEach, describe, it, expect, jest } from '@jest/globals';
+import { beforeEach, describe, it, expect } from 'vitest';
+import { vi, Mocked } from 'vitest';
 
 // --- MOCK DEPENDENCIES SETUP ---
 // Create a Jest mock for MajorInspectionService
 // We only mock the methods that HiveInspectionService depends on.
-const mockMajorInspectionService: jest.Mocked<MajorInspectionService> = {
-  checkMajorInspectionOwnership: jest.fn(),
-} as unknown as jest.Mocked<MajorInspectionService>;
+const mockMajorInspectionService: Mocked<MajorInspectionService> = {
+  checkMajorInspectionOwnership: vi.fn(),
+} as unknown as Mocked<MajorInspectionService>;
 
 // --- CONSTANTS AND TEST DATA ---
 // --- CONSTANTS AND TEST DATA (Retrieved from the mock repository for consistency) ---
@@ -1204,7 +1066,7 @@ const mockUpdateData = MockHiveInspectionRepository.mockHiveInspectionUpdateData
 const mockMajorInspectionId = MockHiveInspectionRepository.mockHiveMajorInspectionId;
 const mockHiveId = MockHiveInspectionRepository.mockHiveId;
 const mockUserId = MockHiveInspectionRepository.mockUserId;
-const mockInspectionId = mockRetrieved.hive_inspection_id;
+const mockInspectionId = mockRetrieved.hive_inspection_id as string;
 const mockLocationId = MockHiveInspectionRepository.mockLocationId;
 
 // --- TEST SUITE ---
@@ -1217,7 +1079,7 @@ describe('HiveInspectionService Unit Tests', () => {
     mockRepository = MockHiveInspectionRepository.createMockInstance();
 
     // 2. Clear all mock function calls before each test
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
     // 3. Set default mock responses for non-repository dependencies
     // Assuming ownership checks pass by default for happy path tests
@@ -1320,8 +1182,9 @@ describe('HiveInspectionService Unit Tests', () => {
 
       // 2. Verify the returned object
       expect(result).toEqual(expectedUpdatedData);
-      expect(result.raising_new_queen).toBe(true);
-      expect(result.queen_cell_age_days).toBe(33);
+      expect(result).not.toBeNull();
+      expect(result!.raising_new_queen).toBe(true);
+      expect(result!.queen_cell_age_days).toBe(33);
     });
 
     it('should return null if the update operation affects zero rows', async () => {
@@ -1389,7 +1252,7 @@ import { MockHiveRepository } from '../mocks/MockHiveRepository.ts'; // Assuming
 import { IHiveRepository } from '../../../src/repositories/interfaces/i-hive-repository.ts';
 import { HiveServiceCreateDTO, HiveServiceRetrievedDTO, HiveServiceUpdateDTO } from '../../../src/services/dto/hive-service.dto.ts'; // Assuming you have DTOs for the service
 import httpStatus from 'http-status';
-import { beforeEach, describe, it, expect, jest } from '@jest/globals';
+import { beforeEach, describe, it, expect, jest } from 'vitest';
 
 // --- MOCK DATA ---
 const MOCK_USER_ID = MockHiveRepository.mockHiveId; //'user-7890';
@@ -1625,7 +1488,7 @@ import { ILocationRepository } from '../../../src/repositories/interfaces/i-loca
 import { LocationServiceCreateDTO, LocationServiceUpdateDTO, LocationServiceRetrievedDTO } from '../../../src/services/dto/location-service.dto.ts';
 
 import httpStatus from 'http-status';
-import { beforeEach, describe, it, expect, jest } from '@jest/globals';
+import { beforeEach, describe, it, expect, jest } from 'vitest';
 
 // Mock the CustomError class since it's used for error throwing in the service
 // This assumes CustomError is a class that accepts a message and has a statusCode property.
@@ -1838,7 +1701,7 @@ import { MajorInspectionService } from '../../../src/services/major-inspection-s
 import { MockMajorInspectionRepository } from '../mocks/MockMajorInspectionRepository.ts';
 import { IMajorInspectionRepository } from '../../../src/repositories/interfaces/i-major-inspection-repository.ts';
 import { MajorInspectionServiceCreateDTO, MajorInspectionServiceRetrievedDTO, MajorInspectionServiceUpdateDTO } from '../../../src/services/dto/major-inspection-service.dto.ts';
-import { beforeEach, describe, it, expect, jest } from '@jest/globals';
+import { beforeEach, describe, it, expect, jest } from 'vitest';
 
 // --- MOCK DATA ---
 const MOCK_USER_ID = MockMajorInspectionRepository.mockUserId;
@@ -2026,7 +1889,7 @@ import { MockUserRepository } from '../mocks/MockUserRepository.ts'; // Assuming
 import { IUserRepository } from '../../../src/repositories/interfaces/i-user-repository.ts';
 import { UserCreationDTO, UserUpdateDTO, UserRetrievedDTO } from '../../../src/services/dto/user-service.dto.ts';
 import httpStatus from 'http-status';
-import { beforeEach, describe, it, expect, jest } from '@jest/globals';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 
 // Mock data
 const mockUser: UserRetrievedDTO = MockUserRepository.mockUser;
@@ -2046,7 +1909,7 @@ beforeEach(() => {
   userService = new UserService(mockUserRepository as IUserRepository);
 
   // Clear mock history before each test to ensure tests are isolated
-  jest.clearAllMocks();
+  vi.clearAllMocks();
 });
 
 describe('UserService testing', () => {
@@ -2282,6 +2145,69 @@ describe('UserService testing', () => {
       });
     });
   });
+});
+
+
+// filepath: vitest.config.int.ts
+import { defineConfig } from 'vitest/config';
+import tsconfigPaths from 'vite-tsconfig-paths';
+import dotenv from 'dotenv';
+import path from 'path';
+
+// Load environment variables before test execution
+dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+process.env.DB_PORT = process.env.DB_PORT_TEST || '5433';
+process.env.DB_NAME = 'myhives_db_test';
+process.env.NODE_ENV = 'test';
+
+export default defineConfig({
+  plugins: [
+    tsconfigPaths({
+      projects: ['./tsconfig.test.json'],
+    }),
+  ],
+  test: {
+    globals: true,
+    environment: 'node',
+    include: ['tests/integration-tests/**/*.test.ts'],
+    setupFiles: ['./tests/integration-tests/setup.ts'],
+
+    pool: 'forks',
+    fileParallelism: false,
+    maxWorkers: 1,
+
+    teardownTimeout: 5000,
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      exclude: ['src/**/*.d.ts'],
+    },
+  },
+});
+
+
+// filepath: vitest.config.unit.ts
+import { defineConfig } from 'vitest/config';
+import tsconfigPaths from 'vite-tsconfig-paths';
+
+export default defineConfig({
+  plugins: [
+    tsconfigPaths({
+      projects: ['./tsconfig.test.json'],
+    }),
+  ],
+  test: {
+    globals: true,
+    environment: 'node',
+    // Target only unit test files
+    include: ['tests/unit-tests/**/*.test.ts', 'src/**/*.test.ts'],
+    // Exclude setupFiles meant for integration tests (database cleanup, etc.)
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      exclude: ['src/**/*.d.ts'],
+    },
+  },
 });
 
 

@@ -1,10 +1,12 @@
-import { beforeAll, beforeEach, afterAll } from '@jest/globals';
-import { sequelizeInstance } from '../../src/database/connect'; // Y
+import { beforeAll, beforeEach, afterAll } from 'vitest';
+import { sequelizeInstance } from '../../src/database/connect.js'; // Y
+import { connectDB } from '../../src/database/connect.js'; // You might need to adjust the path based on your project structure
 
 beforeAll(async () => {
   // Establish and verify the connection to db_test on port 5433
   // Use db.connect() if using raw 'pg' Pool
-  await sequelizeInstance.authenticate();
+  //await sequelizeInstance.authenticate();
+  await connectDB();
 });
 
 beforeEach(async () => {
@@ -19,5 +21,5 @@ beforeEach(async () => {
 afterAll(async () => {
   // Terminate the connection pool so Jest exits cleanly without hanging
   // Use db.end() if using raw 'pg' Pool
-  //await sequelizeInstance.close();
+  await sequelizeInstance.close();
 });

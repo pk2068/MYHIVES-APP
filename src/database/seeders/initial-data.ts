@@ -39,7 +39,7 @@ export const seedInitialData = async () => {
       { status_name: 'Seen', is_active: true },
       { status_name: 'Not Seen', is_active: true },
       { status_name: 'Laying Well', is_active: true },
-      { status_name: 'Queen Cells Present', is_active: true },
+      { status_name: 'Queen Cells Present 2', is_active: true },
       { status_name: 'Superseded', is_active: true },
       { status_name: 'Absent', is_active: true },
       { status_name: 'Virgin', is_active: true },

@@ -1,20 +1,20 @@
 // filepath: test/unit-test/mocks/MockAdminRepository.ts
-import { jest } from '@jest/globals';
+import { vi, MockedFunction } from 'vitest';
 import { IAdminRepository } from '../../../src/repositories/interfaces/i-admin-repository.js';
 import { RoleCreateDTO, RoleRetrievedDTO, AdminUserRetrievedDTO, UserRoleLinkDTO, UserRoleRetrievedDTO } from '../../../src/services/dto/admin-role-service.dto.js';
 
 export class MockAdminRepository implements IAdminRepository {
   // --- Role Management ---
-  createRole: jest.MockedFunction<(data: RoleCreateDTO) => Promise<RoleRetrievedDTO>> = jest.fn();
-  findAllRoles: jest.MockedFunction<() => Promise<RoleRetrievedDTO[]>> = jest.fn();
+  createRole: MockedFunction<(data: RoleCreateDTO) => Promise<RoleRetrievedDTO>> = vi.fn();
+  findAllRoles: MockedFunction<() => Promise<RoleRetrievedDTO[]>> = vi.fn();
 
   // --- User Management ---
-  findAllUsersWithRoles: jest.MockedFunction<() => Promise<AdminUserRetrievedDTO[]>> = jest.fn();
-  findUserById: jest.MockedFunction<(id: string) => Promise<AdminUserRetrievedDTO | null>> = jest.fn();
+  findAllUsersWithRoles: MockedFunction<() => Promise<AdminUserRetrievedDTO[]>> = vi.fn();
+  findUserById: MockedFunction<(id: string) => Promise<AdminUserRetrievedDTO | null>> = vi.fn();
 
   // --- User-Role Management ---
-  assignRoleToUser: jest.MockedFunction<(link: UserRoleLinkDTO) => Promise<UserRoleRetrievedDTO>> = jest.fn();
-  removeUserRole: jest.MockedFunction<(userId: string, roleId: string) => Promise<boolean>> = jest.fn();
+  assignRoleToUser: MockedFunction<(link: UserRoleLinkDTO) => Promise<UserRoleRetrievedDTO>> = vi.fn();
+  removeUserRole: MockedFunction<(userId: string, roleId: string) => Promise<boolean>> = vi.fn();
 
   /**
    * Static helper to create a fresh instance of the mock repository.

@@ -1,12 +1,8 @@
 // tests/unit-tests/mocks/MockMajorInspectionRepository.ts
 
 import { IMajorInspectionRepository } from '../../../src/repositories/interfaces/i-major-inspection-repository.js';
-import {
-  MajorInspectionServiceRetrievedDTO,
-  MajorInspectionServiceCreateDTO,
-  MajorInspectionServiceUpdateDTO,
-} from '../../../src/services/dto/major-inspection-service.dto.js';
-import { jest } from '@jest/globals';
+import { MajorInspectionServiceRetrievedDTO, MajorInspectionServiceCreateDTO, MajorInspectionServiceUpdateDTO } from '../../../src/services/dto/major-inspection-service.dto.js';
+import { vi, MockedFunction } from 'vitest';
 
 const inspectionId = 'major-inspection-uuid-789';
 const locationId = 'location-uuid-456';
@@ -16,40 +12,35 @@ const userId = 'user-uuid-123';
 const mockInspectionRetrieved: MajorInspectionServiceRetrievedDTO = {
   major_inspection_id: inspectionId,
   location_id: locationId,
-  inspection_date: new Date('2024-10-20'),
-  inspection_type: 'Spring',
-  description: 'First spring inspection of the season.',
+  inspection_date: new Date('2024-10-20').toISOString(),
+  general_notes: 'First spring inspection of the season.',
   created_at: new Date(),
   updated_at: new Date(),
 };
 
 const mockInspectionCreated: MajorInspectionServiceCreateDTO = {
   location_id: locationId,
-  inspection_date: new Date('2024-10-20'),
-  inspection_type: 'Autumn',
-  description: 'Preparation for winter.',
+  inspection_date: new Date('2024-10-20').toISOString(),
+  general_notes: 'Preparation for winter.',
 };
 
 const mockInspectionUpdated: MajorInspectionServiceUpdateDTO = {
-  description: 'Updated description for Spring 2024.',
+  general_notes: 'Updated description for Spring 2024.',
 };
 
 // Implement the interface with Jest mock functions
 export class MockMajorInspectionRepository implements IMajorInspectionRepository {
   // CRUD Methods
-  create: jest.MockedFunction<(inspection: MajorInspectionServiceCreateDTO) => Promise<MajorInspectionServiceRetrievedDTO>> = jest.fn();
-  update: jest.MockedFunction<
-    (majorInspectionId: string, locationId: string, inspection: MajorInspectionServiceUpdateDTO) => Promise<[number, MajorInspectionServiceRetrievedDTO[]]>
-  > = jest.fn();
+  create: MockedFunction<(inspection: MajorInspectionServiceCreateDTO) => Promise<MajorInspectionServiceRetrievedDTO>> = vi.fn();
+  update: MockedFunction<(majorInspectionId: string, locationId: string, inspection: MajorInspectionServiceUpdateDTO) => Promise<[number, MajorInspectionServiceRetrievedDTO[]]>> =
+    vi.fn();
 
-  findById: jest.MockedFunction<(majorInspectionId: string, locationId?: string) => Promise<MajorInspectionServiceRetrievedDTO | null>> = jest.fn();
-  findAllByLocationId: jest.MockedFunction<(locationId: string) => Promise<MajorInspectionServiceRetrievedDTO[]>> = jest.fn();
-  delete: jest.MockedFunction<(majorInspectionId: string, locationId?: string) => Promise<number>> = jest.fn();
+  findById: MockedFunction<(majorInspectionId: string, locationId?: string) => Promise<MajorInspectionServiceRetrievedDTO | null>> = vi.fn();
+  findAllByLocationId: MockedFunction<(locationId: string) => Promise<MajorInspectionServiceRetrievedDTO[]>> = vi.fn();
+  delete: MockedFunction<(majorInspectionId: string, locationId?: string) => Promise<number>> = vi.fn();
 
   // Custom Ownership Check Method (For service to call before some operations, or for full ownership check)
-  findInspectionByLocationAndUser: jest.MockedFunction<
-    (majorInspectionId: string, locationId: string, userId: string) => Promise<MajorInspectionServiceRetrievedDTO | null>
-  > = jest.fn();
+  findInspectionByLocationAndUser: MockedFunction<(majorInspectionId: string, locationId: string, userId: string) => Promise<MajorInspectionServiceRetrievedDTO | null>> = vi.fn();
 
   // Helper properties and methods for test setup
   public static mockInspectionRetrieved = mockInspectionRetrieved;

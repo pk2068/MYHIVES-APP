@@ -79,12 +79,12 @@ export const connectDB = async () => {
       await seedInitialData();
       await setupDummyData();
       console.log('✅ Dummy data setup completed.');
-    } else {
-      // In production, rely on migrations. If you haven't run migrations,
-      // you might still want a simple sync without alter.
-      // Or remove this line entirely if you strictly use migrations.
+    } else if (config.nodeEnv === 'test') {
       // await sequelize.sync();
-      console.log('In production, use database migrations to manage schema changes.');
+      console.log('✅DatabaseTest models synchronized.');
+      await seedInitialData();
+      await setupDummyData();
+      console.log('✅DatabaseTest models filled with test data.');
     }
   } catch (error) {
     console.error('Unable to connect to the database:', error);

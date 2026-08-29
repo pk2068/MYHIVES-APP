@@ -2,7 +2,7 @@
 //import { IUserRepository } from '../../../src/repositories/interfaces/IUserRepository.js';
 import { IUserRepository } from '../../../src/repositories/interfaces/i-user-repository.js';
 import { UserRetrievedDTO, UserCreationDTO, UserUpdateDTO } from '../../../src/services/dto/user-service.dto.js';
-import { jest } from '@jest/globals';
+import { vi, MockedFunction } from 'vitest';
 
 // Define the shape of a mock user for testing purposes
 const mockUser: UserRetrievedDTO = {
@@ -18,24 +18,24 @@ const mockUser: UserRetrievedDTO = {
 
 // Implement the interface with Jest mock functions
 export class MockUserRepository implements IUserRepository {
-  // Use jest.fn() for methods you want to track or control
+  // Use vi.fn() for methods you want to track or control
 
   // readByEmail must return Promise<UserRetrievedDTO | null>
-  readByEmail: jest.MockedFunction<(email: string) => Promise<UserRetrievedDTO | null>> = jest.fn();
+  readByEmail: MockedFunction<(email: string) => Promise<UserRetrievedDTO | null>> = vi.fn();
 
-  readById: jest.MockedFunction<(id: string) => Promise<UserRetrievedDTO | null>> = jest.fn();
+  readById: MockedFunction<(id: string) => Promise<UserRetrievedDTO | null>> = vi.fn();
 
-  create: jest.MockedFunction<(data: UserCreationDTO) => Promise<UserRetrievedDTO>> = jest.fn();
+  create: MockedFunction<(data: UserCreationDTO) => Promise<UserRetrievedDTO>> = vi.fn();
 
-  readAll: jest.MockedFunction<() => Promise<UserRetrievedDTO[]>> = jest.fn();
+  readAll: MockedFunction<() => Promise<UserRetrievedDTO[]>> = vi.fn();
 
-  update: jest.MockedFunction<(id: string, data: UserUpdateDTO) => Promise<[number, UserRetrievedDTO[]]>> = jest.fn();
+  update: MockedFunction<(id: string, data: UserUpdateDTO) => Promise<[number, UserRetrievedDTO[]]>> = vi.fn();
 
-  delete: jest.MockedFunction<(id: string) => Promise<number>> = jest.fn();
+  delete: MockedFunction<(id: string) => Promise<number>> = vi.fn();
 
-  findUserWithRoles: jest.MockedFunction<(email: string) => Promise<UserRetrievedDTO | null>> = jest.fn();
+  findUserWithRoles: MockedFunction<(email: string) => Promise<UserRetrievedDTO | null>> = vi.fn();
 
-  readByGoogleId: jest.MockedFunction<(googleId: string) => Promise<UserRetrievedDTO | null>> = jest.fn();
+  readByGoogleId: MockedFunction<(googleId: string) => Promise<UserRetrievedDTO | null>> = vi.fn();
 
   // Helper properties and methods for test setup
   public static mockUser = mockUser;

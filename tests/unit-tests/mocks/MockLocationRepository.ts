@@ -1,4 +1,4 @@
-import { jest } from '@jest/globals';
+import { vi, MockedFunction } from 'vitest';
 import { ILocationRepository } from '../../../src/repositories/interfaces/i-location-repository.ts';
 import { LocationServiceCreateDTO, LocationServiceUpdateDTO, LocationServiceRetrievedDTO } from '../../../src/services/dto/location-service.dto.ts';
 // --- Interfaces for Location DTOs (Mimicking the service DTOs) ---
@@ -62,11 +62,11 @@ export class MockLocationRepository implements ILocationRepository {
   static mockLocationId = mockLocationId;
 
   // Jest Mocks for Repository methods
-  create: jest.MockedFunction<(location: LocationServiceCreateDTO) => Promise<LocationServiceRetrievedDTO>> = jest.fn();
-  findById: jest.MockedFunction<(id: string) => Promise<LocationServiceRetrievedDTO | null>> = jest.fn();
-  findAllByUserId: jest.MockedFunction<(userId: string) => Promise<LocationServiceRetrievedDTO[]>> = jest.fn();
-  update: jest.MockedFunction<(id: string, location: LocationServiceUpdateDTO) => Promise<[number, LocationServiceRetrievedDTO[]]>> = jest.fn();
-  delete: jest.MockedFunction<(id: string) => Promise<number>> = jest.fn();
+  create: MockedFunction<(location: LocationServiceCreateDTO) => Promise<LocationServiceRetrievedDTO>> = vi.fn();
+  findById: MockedFunction<(id: string) => Promise<LocationServiceRetrievedDTO | null>> = vi.fn();
+  findAllByUserId: MockedFunction<(userId: string) => Promise<LocationServiceRetrievedDTO[]>> = vi.fn();
+  update: MockedFunction<(id: string, location: LocationServiceUpdateDTO) => Promise<[number, LocationServiceRetrievedDTO[]]>> = vi.fn();
+  delete: MockedFunction<(id: string) => Promise<number>> = vi.fn();
   //create = jest.fn<ILocationRepository['create']>();
   //readById = jest.fn<ILocationRepository['readById']>();
   // readAllByUserId = jest.fn<ILocationRepository['readAllByUserId']>();

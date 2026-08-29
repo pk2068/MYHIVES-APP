@@ -7,14 +7,15 @@ import { MajorInspectionService } from '../../../src/services/major-inspection-s
 // import { HiveInspectionServiceCreateDTO, HiveInspectionServiceRetrievedDTO, HiveInspectionServiceUpdateDTO } from '../../../src/services/dto/hive-inspection-service.dto.ts';
 import { MockHiveInspectionRepository } from '../mocks/MockHiveInspectionRepository.ts'; // Adjust path as needed
 
-import { beforeEach, describe, it, expect, jest } from '@jest/globals';
+import { beforeEach, describe, it, expect } from 'vitest';
+import { vi, Mocked } from 'vitest';
 
 // --- MOCK DEPENDENCIES SETUP ---
 // Create a Jest mock for MajorInspectionService
 // We only mock the methods that HiveInspectionService depends on.
-const mockMajorInspectionService: jest.Mocked<MajorInspectionService> = {
-  checkMajorInspectionOwnership: jest.fn(),
-} as unknown as jest.Mocked<MajorInspectionService>;
+const mockMajorInspectionService: Mocked<MajorInspectionService> = {
+  checkMajorInspectionOwnership: vi.fn(),
+} as unknown as Mocked<MajorInspectionService>;
 
 // --- CONSTANTS AND TEST DATA ---
 // --- CONSTANTS AND TEST DATA (Retrieved from the mock repository for consistency) ---
@@ -24,7 +25,7 @@ const mockUpdateData = MockHiveInspectionRepository.mockHiveInspectionUpdateData
 const mockMajorInspectionId = MockHiveInspectionRepository.mockHiveMajorInspectionId;
 const mockHiveId = MockHiveInspectionRepository.mockHiveId;
 const mockUserId = MockHiveInspectionRepository.mockUserId;
-const mockInspectionId = mockRetrieved.hive_inspection_id;
+const mockInspectionId = mockRetrieved.hive_inspection_id as string;
 const mockLocationId = MockHiveInspectionRepository.mockLocationId;
 
 // --- TEST SUITE ---
@@ -37,7 +38,7 @@ describe('HiveInspectionService Unit Tests', () => {
     mockRepository = MockHiveInspectionRepository.createMockInstance();
 
     // 2. Clear all mock function calls before each test
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
     // 3. Set default mock responses for non-repository dependencies
     // Assuming ownership checks pass by default for happy path tests
@@ -140,8 +141,9 @@ describe('HiveInspectionService Unit Tests', () => {
 
       // 2. Verify the returned object
       expect(result).toEqual(expectedUpdatedData);
-      expect(result.raising_new_queen).toBe(true);
-      expect(result.queen_cell_age_days).toBe(33);
+      expect(result).not.toBeNull();
+      expect(result!.raising_new_queen).toBe(true);
+      expect(result!.queen_cell_age_days).toBe(33);
     });
 
     it('should return null if the update operation affects zero rows', async () => {
