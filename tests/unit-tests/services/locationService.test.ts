@@ -1,7 +1,7 @@
-import { LocationService } from '../../../src/services/location-service.ts';
-import { MockLocationRepository, mockLocation, mockUserId, mockLocationId } from '../mocks/MockLocationRepository.ts'; // Use generated mock
-import { ILocationRepository } from '../../../src/repositories/interfaces/i-location-repository.ts';
-import { LocationServiceCreateDTO, LocationServiceUpdateDTO, LocationServiceRetrievedDTO } from '../../../src/services/dto/location-service.dto.ts';
+import { LocationService } from '../../../src/services/location-service.js';
+import { MockLocationRepository, mockLocation, mockUserId, mockLocationId } from '../mocks/MockLocationRepository.js'; // Use generated mock
+import { ILocationRepository } from '../../../src/repositories/interfaces/i-location-repository.js';
+import { LocationServiceCreateDTO, LocationServiceUpdateDTO, LocationServiceRetrievedDTO } from '../../../src/services/dto/location-service.dto.js';
 
 import httpStatus from 'http-status';
 import { beforeEach, describe, it, expect, vi } from 'vitest';

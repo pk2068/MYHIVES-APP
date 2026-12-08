@@ -20,23 +20,23 @@ services:
       - '${DB_PORT:-5432}:5432'
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./myhives_backup.sql:/docker-entrypoint-initdb.d/init.sql
+      # - ./myhives_backup.sql:/docker-entrypoint-initdb.d/init.sql
 
-  # Testna baza (Test DB)
-  db_test:
-    image: postgres:14-alpine
-    container_name: myhives-postgres-test
-    restart: always
-    env_file: .env
-    environment:
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: myhives_db_test
-    ports:
-      - '${DB_PORT_TEST:-5433}:5432'
-    volumes:
-      - postgres_test_data:/var/lib/postgresql/data
-      - ./myhives_schema.sql:/docker-entrypoint-initdb.d/init.sql
+  # # Testna baza (Test DB)
+  # db_test:
+  #   image: postgres:14-alpine
+  #   container_name: myhives-postgres-test
+  #   restart: always
+  #   env_file: .env
+  #   environment:
+  #     POSTGRES_USER: ${DB_USER}
+  #     POSTGRES_PASSWORD: ${DB_PASSWORD}
+  #     POSTGRES_DB: myhives_db_test
+  #   ports:
+  #     - '${DB_PORT_TEST:-5433}:5432'
+  #   volumes:
+  #     - postgres_test_data:/var/lib/postgresql/data
+  #     - ./myhives_schema.sql:/docker-entrypoint-initdb.d/init.sql
 
 volumes:
   postgres_data:

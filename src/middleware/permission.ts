@@ -16,6 +16,7 @@ export const authorizeRole = (allowedRoles: string[]) => {
       if (!req.currentUser) {
         const error = new Error('Authentication required for authorization check.') as CustomError;
         error.statusCode = httpStatus.UNAUTHORIZED; // 401
+        console.log('req.currentUser je NULL');
         throw error;
       }
 
@@ -34,6 +35,7 @@ export const authorizeRole = (allowedRoles: string[]) => {
       if (!hasPermission) {
         const error = new Error('Forbidden: Insufficient permissions to access this resource.') as CustomError;
         error.statusCode = httpStatus.FORBIDDEN; // 403
+        console.log('req.currentUser nima dovoljenja');
         throw error;
       }
 

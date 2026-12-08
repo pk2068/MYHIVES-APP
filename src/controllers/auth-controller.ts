@@ -1,12 +1,12 @@
 import { Request, Response, NextFunction } from 'express';
 import bcrypt from 'bcryptjs';
-import { generateToken, generateRefreshToken, generateAccessToken, verifyAccessToken, verifyRefreshToken, calculateTokenExpiry } from '../utils/jwt.js';
-import { getSecondsFromConfig, getRemainingSeconds } from '../utils/time-utils.js';
-import { CustomError } from '../middleware/errorHandler.js';
-import { UserService } from '../services/user-service.js'; // New service
-import redisClient from '../utils/redis.js';
+import { generateToken, generateRefreshToken, generateAccessToken, verifyAccessToken, verifyRefreshToken, calculateTokenExpiry } from '#utils/jwt.js';
+import { getSecondsFromConfig, getRemainingSeconds } from '#utils/time-utils.js';
+import { CustomError } from '#middleware/errorHandler.js';
+import { UserService } from '#services/user-service.js'; // New service
+import redisClient from '#utils/redis.js';
 
-import config from '../config/index.js';
+import config from '#config/index.js';
 import httpStatus from 'http-status'; // Good practice for error codes
 
 import { LoginUserOutgoingDTO, UserOutgoingDTO, UpdateUserIncomingDTO } from './dto/auth-controller.dto.js';
@@ -38,10 +38,10 @@ export class AuthController {
       // Hash password
       const hashedPassword: string = await bcrypt.hash(password, 10); // Salt rounds = 10
 
-      const userDataLoad: UserCreationDTO = { username, email, password_hash: hashedPassword };
+      const userDataLoad: UserCreationDTO = { username, email, password_hash: hashedPassword, is_active: true };
 
       // Create user
-      const newUser: UserRetrievedDTO = await this._userService.createUser(userDataLoad);
+      const newUser: UserRetrievedDTO = await this._userService.registerUser(userDataLoad);
 
       // // Generate token (optional, could just return success message)
       // const token = generateToken({ userId: newUser.user_id! });

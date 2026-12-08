@@ -44,6 +44,30 @@ export class AdminController {
   };
 
   /**
+   * GET /api/v1/admin/users
+   * Lists all users with their assigned roles.
+   */
+  public getAllUsersWithThatRole = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const roleId = parseInt(req.params.role_id as string, 10);
+
+      if (isNaN(roleId)) {
+        const error = new Error('Invalid role ID') as CustomError;
+        error.statusCode = httpStatus.BAD_REQUEST;
+        throw error;
+      }
+
+      const users = await this._adminService.getUsersByRoleId(roleId);
+      res.status(httpStatus.OK).json({
+        success: true,
+        data: users,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /**
    * GET /api/v1/admin/users/:id
    * Retrieves a single user and their roles.
    */
@@ -70,8 +94,8 @@ export class AdminController {
    */
   public assignRoleToUser = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { userId, roleId } = req.body;
-      const assignment = await this._adminService.assignRoleToUser({ user_id: userId, role_id: roleId });
+      const { user_id, role_id } = req.body;
+      const assignment = await this._adminService.assignRoleToUser({ user_id: user_id, role_id: role_id });
       res.status(httpStatus.CREATED).json({
         success: true,
         message: 'Role assigned successfully',
@@ -88,9 +112,9 @@ export class AdminController {
    */
   public updateUserRole = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { userId } = req.body;
+      const { user_id, role_id } = req.body;
 
-      const updated = await this._adminService.assignRoleToUser({ role_id: req.params.id, user_id: userId });
+      const updated = await this._adminService.assignRoleToUser({ role_id: role_id, user_id: user_id });
       res.status(httpStatus.OK).json({
         success: true,
         message: 'User role updated successfully',
@@ -107,8 +131,8 @@ export class AdminController {
    */
   public removeRoleFromUser = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { userId } = req.body;
-      const deleted = await this._adminService.removeRoleFromUser(userId, req.params.id as string);
+      const { user_id, role_id } = req.body;
+      const deleted = await this._adminService.removeRoleFromUser(user_id, role_id);
       if (!deleted) {
         const error = new Error('User-role assignment not found') as CustomError;
         error.statusCode = httpStatus.NOT_FOUND;

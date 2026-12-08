@@ -14,6 +14,7 @@ export interface locationsAttributes {
   notes?: string;
   created_at?: Date;
   updated_at?: Date;
+  is_active?: boolean;
 }
 
 @Table({
@@ -83,6 +84,13 @@ export class Locations extends Model<locationsAttributes, locationsAttributes> i
     defaultValue: Sequelize.literal('CURRENT_TIMESTAMP'),
   })
   declare public updated_at?: Date;
+
+  @Column({
+    type: DataType.BOOLEAN,
+    allowNull: false,
+    defaultValue: true,
+  })
+  declare public is_active?: boolean;
 
   // Association with users model
   //   @BelongsTo(() => users)

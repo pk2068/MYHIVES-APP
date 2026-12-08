@@ -14,6 +14,7 @@ const mockUser: UserRetrievedDTO = {
   updated_at: new Date(),
   roles: ['user'],
   google_id: 'test-google-id-456',
+  is_active: true,
 };
 
 // Implement the interface with Jest mock functions
@@ -26,6 +27,8 @@ export class MockUserRepository implements IUserRepository {
   readById: MockedFunction<(id: string) => Promise<UserRetrievedDTO | null>> = vi.fn();
 
   create: MockedFunction<(data: UserCreationDTO) => Promise<UserRetrievedDTO>> = vi.fn();
+
+  createWithDefaultRole: MockedFunction<(data: UserCreationDTO, defaultRoleName?: string) => Promise<UserRetrievedDTO>> = vi.fn();
 
   readAll: MockedFunction<() => Promise<UserRetrievedDTO[]>> = vi.fn();
 
@@ -49,6 +52,7 @@ export class MockUserRepository implements IUserRepository {
     mockRepo.readById.mockResolvedValue(MockUserRepository.mockUser);
     mockRepo.readByEmail.mockResolvedValue(null); // Default to not finding a user by email to allow creation tests
     mockRepo.create.mockImplementation((userData: UserCreationDTO) => Promise.resolve({ ...MockUserRepository.mockUser, ...userData, user_id: 'new-id-' + Math.random() }));
+    mockRepo.createWithDefaultRole.mockImplementation((userData: UserCreationDTO) => Promise.resolve({ ...MockUserRepository.mockUser, ...userData, user_id: 'new-id-' + Math.random() }));
     mockRepo.update.mockResolvedValue([1, [MockUserRepository.mockUser]]);
     mockRepo.delete.mockResolvedValue(1);
     mockRepo.readAll.mockResolvedValue([MockUserRepository.mockUser]);

@@ -3,6 +3,7 @@ import { UserRetrievedDTO, UserUpdateDTO, UserCreationDTO } from '../../services
 
 export interface IUserRepository {
   create(user: UserCreationDTO): Promise<UserRetrievedDTO>;
+  createWithDefaultRole(user: UserCreationDTO, defaultRoleName?: string): Promise<UserRetrievedDTO>;
   readById(id: string): Promise<UserRetrievedDTO | null>;
   readByEmail(email: string): Promise<UserRetrievedDTO | null>;
   readAll(): Promise<UserRetrievedDTO[]>;

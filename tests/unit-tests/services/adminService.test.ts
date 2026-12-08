@@ -1,7 +1,7 @@
 // filepath: tests/unit-tests/services/adminService.test.ts
-import { AdminService } from '../../../src/services/admin-service.ts';
-import { MockAdminRepository } from '../mocks/MockAdminRepository.ts';
-import { AdminUserRetrievedDTO, RoleRetrievedDTO, UserRoleLinkDTO, UserRoleRetrievedDTO } from '../../../src/services/dto/admin-role-service.dto.ts';
+import { AdminService } from '../../../src/services/admin-service.js';
+import { MockAdminRepository } from '../mocks/MockAdminRepository.js';
+import { AdminUserRetrievedDTO, RoleRetrievedDTO, UserRoleLinkDTO, UserRoleRetrievedDTO } from '../../../src/services/dto/admin-role-service.dto.js';
 import { vi, describe, beforeAll, beforeEach, it, expect, afterAll, afterEach } from 'vitest';
 //import { mock } from 'node:test';
 
@@ -68,7 +68,7 @@ describe('AdminService - Full Suite', () => {
     it('should link a role to a user successfully', async () => {
       // arrange
       const linkData = { user_id: mockUserId, role_id: mockRoleId };
-      const expected: UserRoleRetrievedDTO = { id: 99, ...linkData };
+      const expected: UserRoleRetrievedDTO = { ...linkData };
       mockRepo.assignRoleToUser.mockResolvedValueOnce(expected);
 
       // act
@@ -234,7 +234,7 @@ describe('AdminService - Full Suite', () => {
 
       it('5. assignRoleToUser: should link a role to a user successfully', async () => {
         const inputdata: UserRoleLinkDTO = { user_id: mockUserId, role_id: mockRoleId };
-        const expected: UserRoleRetrievedDTO = { id: 99, ...inputdata };
+        const expected: UserRoleRetrievedDTO = { ...inputdata };
         mockRepo.assignRoleToUser.mockResolvedValueOnce(expected);
         const result = await adminService.assignRoleToUser(inputdata);
 
@@ -318,9 +318,10 @@ describe('AdminService - Full Suite', () => {
 
       it('17. assignRoleToUser: should handle re-assigning an existing role', async () => {
         // Logic check: does your DB findOrCreate or throw? Assuming repo handles it.
-        mockRepo.assignRoleToUser.mockResolvedValueOnce({ id: 10, role_id: mockRoleId } as UserRoleRetrievedDTO);
+        mockRepo.assignRoleToUser.mockResolvedValueOnce({ user_id: mockUserId, role_id: mockRoleId });
         const result = await adminService.assignRoleToUser({ user_id: mockUserId, role_id: mockRoleId });
-        expect(result.id).toBe(10);
+        expect(result.user_id).toBe(mockUserId);
+        expect(result.role_id).toBe(mockRoleId);
       });
 
       it('18. removeRoleFromUser: should handle IDs that are already null/missing', async () => {

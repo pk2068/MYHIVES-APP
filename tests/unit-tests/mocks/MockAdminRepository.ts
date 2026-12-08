@@ -2,6 +2,7 @@
 import { vi, MockedFunction } from 'vitest';
 import { IAdminRepository } from '../../../src/repositories/interfaces/i-admin-repository.js';
 import { RoleCreateDTO, RoleRetrievedDTO, AdminUserRetrievedDTO, UserRoleLinkDTO, UserRoleRetrievedDTO } from '../../../src/services/dto/admin-role-service.dto.js';
+import { Users } from '#database/models-ts/users.js';
 
 export class MockAdminRepository implements IAdminRepository {
   // --- Role Management ---
@@ -11,6 +12,7 @@ export class MockAdminRepository implements IAdminRepository {
   // --- User Management ---
   findAllUsersWithRoles: MockedFunction<() => Promise<AdminUserRetrievedDTO[]>> = vi.fn();
   findUserById: MockedFunction<(id: string) => Promise<AdminUserRetrievedDTO | null>> = vi.fn();
+  getUsersByRoleId: MockedFunction<(roleId: number) => Promise<Users[]>> = vi.fn();
 
   // --- User-Role Management ---
   assignRoleToUser: MockedFunction<(link: UserRoleLinkDTO) => Promise<UserRoleRetrievedDTO>> = vi.fn();
@@ -34,5 +36,6 @@ export class MockAdminRepository implements IAdminRepository {
     this.findUserById.mockReset();
     this.assignRoleToUser.mockReset();
     this.removeUserRole.mockReset();
+    this.getUsersByRoleId.mockReset();
   }
 }

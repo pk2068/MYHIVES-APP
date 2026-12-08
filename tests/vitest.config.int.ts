@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
-import tsconfigPaths from 'vite-tsconfig-paths';
+// import tsconfigPaths from 'vite-tsconfig-paths';
 import dotenv from 'dotenv';
 import path from 'path';
 
@@ -10,11 +10,15 @@ process.env.DB_NAME = 'myhives_db_test';
 process.env.NODE_ENV = 'test';
 
 export default defineConfig({
-  plugins: [
-    tsconfigPaths({
-      projects: ['./tsconfig.test.json'],
-    }),
-  ],
+  // plugins: [
+  //   tsconfigPaths({
+  //     projects: ['./tsconfig.test.json'],
+  //   }),
+  // ],
+  root: path.resolve(__dirname, '..'),
+  resolve: {
+    tsconfigPaths: true, // ADD THIS
+  },
   test: {
     globals: true,
     environment: 'node',

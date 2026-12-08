@@ -1,11 +1,11 @@
 // Use the actual service class and MajorInspectionService dependency
-import { HiveInspectionService } from '../../../src/services/hive-inspection-service.ts'; // Adjust path as needed
-import { MajorInspectionService } from '../../../src/services/major-inspection-service.ts'; // Adjust path as needed
+import { HiveInspectionService } from '../../../src/services/hive-inspection-service.js'; // Adjust path as needed
+import { MajorInspectionService } from '../../../src/services/major-inspection-service.js'; // Adjust path as needed
 
 // Import necessary types and mock implementation
-// import { IHiveInspectionRepository } from '../../../src/repositories/interfaces/i-hive-inspection-repository.ts';
-// import { HiveInspectionServiceCreateDTO, HiveInspectionServiceRetrievedDTO, HiveInspectionServiceUpdateDTO } from '../../../src/services/dto/hive-inspection-service.dto.ts';
-import { MockHiveInspectionRepository } from '../mocks/MockHiveInspectionRepository.ts'; // Adjust path as needed
+// import { IHiveInspectionRepository } from '../../../src/repositories/interfaces/i-hive-inspection-repository.js';
+// import { HiveInspectionServiceCreateDTO, HiveInspectionServiceRetrievedDTO, HiveInspectionServiceUpdateDTO } from '../../../src/services/dto/hive-inspection-service.dto.js';
+import { MockHiveInspectionRepository } from '../mocks/MockHiveInspectionRepository.js'; // Adjust path as needed
 
 import { beforeEach, describe, it, expect } from 'vitest';
 import { vi, Mocked } from 'vitest';

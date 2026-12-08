@@ -5,19 +5,26 @@ import { Queen_statuses } from '../models-ts/queen-statuses.js';
 import { Queen_cell_statuses } from '../models-ts/queen-cell-statuses.js';
 import { Varroa_treatments } from '../models-ts/varroa-treatments.js';
 
+export const seedRolesData = async () => {
+  const rolesCount = await Roles.count();
+  if (rolesCount === 0) {
+    // 1. Seed Roles
+
+    await Roles.bulkCreate([
+      { role_name: 'admin', description: 'System Administrator with full access', is_active: true },
+      { role_name: 'user', description: 'Standard user managing apiaries his own resources', is_active: true },
+      { role_name: 'spectator', description: 'Read-only access about which user works on which location with how many hives', is_active: true },
+      { role_name: 'vets', description: 'Veterinarian with full read-only access', is_active: true },
+    ]);
+    console.log('  └─ Roles seeded.');
+  }
+};
+
 export const seedInitialData = async () => {
   console.log('🌱 Checking required lookup & system data...');
 
   // 1. Seed Roles
-  const rolesCount = await Roles.count();
-  if (rolesCount === 0) {
-    await Roles.bulkCreate([
-      { role_name: 'Admin', description: 'System Administrator with full access' },
-      { role_name: 'Beekeeper', description: 'Standard user managing apiaries and hives' },
-      { role_name: 'Viewer', description: 'Read-only access to specific apiary data' },
-    ]);
-    console.log('  └─ Roles seeded.');
-  }
+  await seedRolesData();
 
   // 2. Seed Colony Health Statuses
   const healthCount = await Colony_health_statuses.count();

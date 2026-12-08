@@ -1,9 +1,10 @@
 import { IUserRepository } from '../interfaces/i-user-repository.js';
-import { Users } from '../../database/models-ts/users.js';
-import { Roles } from '../../database/models-ts/roles.js';
-import { sequelizeInstance as database } from '../../database/connect.js';
-import { UserRetrievedDTO, UserUpdateDTO, UserCreationDTO } from '../../services/dto/user-service.dto.js';
-import { IUsersAttributes } from '../../database/models-ts/users.js';
+import { Users } from '#database/models-ts/users.js';
+import { Roles } from '#database/models-ts/roles.js';
+import { UserRoles } from '#database/models-ts/user-roles.js';
+import { sequelizeInstance as database } from '#database/connect.js';
+import { UserRetrievedDTO, UserUpdateDTO, UserCreationDTO } from '#services/dto/user-service.dto.js';
+import { IUsersAttributes } from '#database/models-ts/users.js';
 
 // 1. Define an internal type that extends your base attributes with the association
 type UserWithRoles = IUsersAttributes & {
@@ -16,6 +17,43 @@ export class UserRepository implements IUserRepository {
   async create(user: UserCreationDTO): Promise<UserRetrievedDTO> {
     const newUser = await Users.create(user);
     return newUser.toJSON() as UserRetrievedDTO;
+  }
+
+  async createWithDefaultRole(userData: UserCreationDTO, defaultRoleName = 'user'): Promise<UserRetrievedDTO> {
+    // Managed transaction automatically commits if complete, or rolls back if an error occurs
+    return await database.transaction(async (t) => {
+      // 1. Create the base User record
+      const createdUser = await Users.create(
+        {
+          username: userData.username,
+          email: userData.email,
+          password_hash: userData.password_hash,
+          is_active: true,
+        },
+        { transaction: t }
+      );
+
+      // 2. Fetch the default 'User' role ID
+      const userRole = await Roles.findOne({
+        where: { role_name: defaultRoleName },
+        transaction: t,
+      });
+
+      if (!userRole) {
+        throw new Error(`Default role '${defaultRoleName}' does not exist in the database.`);
+      }
+
+      // 3. Link User and Role in the UserRoles junction table
+      await UserRoles.create(
+        {
+          user_id: createdUser.user_id!,
+          role_id: userRole.role_id!,
+        },
+        { transaction: t }
+      );
+
+      return createdUser.toJSON() as UserRetrievedDTO;
+    });
   }
 
   async readById(id: string): Promise<UserRetrievedDTO | null> {

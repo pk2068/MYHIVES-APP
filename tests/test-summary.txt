@@ -1,8 +1,169 @@
-// filepath: integration-tests\api\userApi.test.ts
-// filepath: tests/integration-tests/api/userApi.test.ts
-import { describe, it, expect } from 'vitest';
+// filepath: integration-tests\api\admin-routes.test.ts
+// filepath: tests/integration/admin-routes.test.ts
+import request from 'supertest';
+import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach } from 'vitest';
+import app from '../../../src/appExpressInstance.js';
+import { sequelizeInstance } from '#database/connect.js';
+import { Users } from '#database/models-ts/users.js';
+import { Roles } from '#database/models-ts/roles.js';
+import { UserRoles } from '#database/models-ts/user-roles.js';
+import { generateToken } from '#utils/jwt.js';
+
+// 1. Get credentials from environment variables (with fallback defaults)
+const adminEmail = process.env.INITIAL_ADMIN_EMAIL || 'admin@beehive.com';
+const rawPassword = process.env.INITIAL_ADMIN_PASSWORD || 'AdminPassword123!';
+const adminUsername = process.env.INITIAL_ADMIN_USERNAME || 'SystemAdmin';
+
+describe('Admin Routes Integration Tests (/api/v1/admin)', () => {
+  let adminToken: string;
+  let regularToken: string;
+  let adminUserId: string;
+  let regularUserId: string;
+  let targetUserId: string;
+  let testRoleId: number;
+
+  beforeAll(async () => {
+    // 1. Ensure test database models are ready
+    await sequelizeInstance.sync({ force: true });
+
+    await UserRoles.destroy({ truncate: true, cascade: true });
+    await Users.destroy({ truncate: true, cascade: true });
+    await Roles.destroy({ truncate: true, cascade: true });
+
+    // 2. Fetch or create roles
+    const [adminRole, adminCreated] = await Roles.findOrCreate({
+      where: { role_name: 'admin' },
+      defaults: { role_name: 'admin', is_active: true, description: 'Administrator test role' }, // only used when creating
+    });
+
+    const [userRole, userCreated] = await Roles.findOrCreate({
+      where: { role_name: 'user' },
+      defaults: { role_name: 'user', is_active: true, description: 'Regular user test role' }, // only used when creating
+    });
+
+    testRoleId = userRole.role_id!;
+
+    // 3. Create an Admin User and its role association
+    const [adminUser, adminUserCreated] = await Users.findOrCreate({
+      where: { email: adminEmail },
+      defaults: { username: adminUsername, email: adminEmail, password_hash: 'hashedpassword', is_active: true },
+    });
+    adminUserId = adminUser.user_id!;
+
+    const [adminUserRole, adminUserRoleCreated] = await UserRoles.findOrCreate({
+      where: { user_id: adminUserId, role_id: adminRole.role_id! },
+      defaults: { user_id: adminUserId, role_id: adminRole.role_id! },
+    });
+
+    // 4. Create a Regular (Non-Admin) User
+    const [regularUser, regularUserCreated] = await Users.findOrCreate({
+      where: { email: 'regular@test.com' },
+      defaults: {
+        username: 'regular_test',
+        email: 'regular@test.com',
+        password_hash: 'hashedpassword',
+        is_active: true,
+      },
+    });
+    regularUserId = regularUser.user_id!;
+    await UserRoles.findOrCreate({
+      where: { user_id: regularUserId, role_id: userRole.role_id! },
+      defaults: { user_id: regularUserId, role_id: userRole.role_id! },
+    });
+
+    // 5. Create a Target User for assigning/removing roles
+    const [targetUser, targetUserCreated] = await Users.findOrCreate({
+      where: { email: 'target@test.com' },
+      defaults: {
+        username: 'target_test',
+        email: 'target@test.com',
+        password_hash: 'hashedpassword',
+        is_active: true,
+      },
+    });
+    targetUserId = targetUser.user_id!;
+
+    // 6. Generate access tokens
+    adminToken = generateToken({
+      userId: adminUserId,
+      username: adminUser.username,
+      roles: 'admin',
+    });
+
+    regularToken = generateToken({
+      userId: regularUserId,
+      username: regularUser.username,
+      roles: 'user',
+    });
+  });
+
+  afterAll(async () => {
+    // Users.destroy();
+    // Roles.destroy();
+    // UserRoles.destroy();
+    await sequelizeInstance.close();
+  });
+
+  describe('POST /api/v1/admin/user-roles', () => {
+    it('T1 : should return 401 Unauthorized if no token is provided', async () => {
+      const res = await request(app).post('/api/v1/admin/user-roles').send({ user_id: targetUserId, role_id: testRoleId });
+
+      expect(res.status).toBe(401);
+    });
+
+    it('T2 : should return 403 Forbidden if a non-admin user attempts to assign a role', async () => {
+      const res = await request(app).post('/api/v1/admin/user-roles').set('Authorization', `Bearer ${regularToken}`).send({ user_id: targetUserId, role_id: testRoleId });
+
+      expect(res.status).toBe(403);
+    });
+
+    it('T3 : should allow an admin to successfully post/link a user to a role', async () => {
+      const res = await request(app).post('/api/v1/admin/user-roles').set('Authorization', `Bearer ${adminToken}`).send({ user_id: targetUserId, role_id: testRoleId });
+
+      expect(res.status).toBe(201);
+      expect(res.body.success).toBe(true);
+
+      // Database verification
+      const record = await UserRoles.findOne({
+        where: { user_id: targetUserId, role_id: testRoleId },
+      });
+      expect(record).not.toBeNull();
+    });
+  });
+
+  describe('DELETE /api/v1/admin/user-roles', () => {
+    it('T4 : should return 403 Forbidden if a non-admin user attempts to delete a role assignment', async () => {
+      const res = await request(app).delete('/api/v1/admin/user-roles').set('Authorization', `Bearer ${regularToken}`).send({ user_id: targetUserId, role_id: testRoleId });
+
+      expect(res.status).toBe(403);
+    });
+
+    it('T5 : should allow an admin to successfully remove/delete a user-role record', async () => {
+      const res = await request(app).delete('/api/v1/admin/user-roles').set('Authorization', `Bearer ${adminToken}`).send({ user_id: targetUserId, role_id: testRoleId });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+
+      // Database verification
+      const record = await UserRoles.findOne({
+        where: { user_id: targetUserId, role_id: testRoleId },
+      });
+      expect(record).toBeNull();
+    });
+  });
+});
+
+
+// filepath: integration-tests\api\user-routes.test.ts
+// filepath: tests/integration-tests/api/user-routes.test.ts
+import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import app from '../../../src/appExpressInstance.js';
+import { sequelizeInstance } from '#database/connect.js';
+import { Users } from '#database/models-ts/users.js';
+import { UserRoles } from '#database/models-ts/user-roles.js';
+import { Roles } from '#database/models-ts/roles.js';
+import { seedRolesData } from '#database/seeders/initial-data.js';
 
 describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
   const testUserPayload = {
@@ -11,10 +172,18 @@ describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
     password: 'SecurePassword123!',
   };
 
-  it('should register a new user and return HTTP 201 Created', async () => {
+  beforeEach(async () => {
+    // Keep authentication and role state isolated between tests.
+    await sequelizeInstance.sync({ force: false });
+    await seedRolesData();
+    // await Users.destroy({ truncate: true, cascade: true });
+    // await UserRoles.destroy({ truncate: true, cascade: true });
+    // await Roles.destroy({ truncate: true, cascade: true });
+  });
+
+  it('U1 : should register a new user and return HTTP 201 Created', async () => {
     const response = await request(app).post('/api/v1/auth/register').send(testUserPayload).set('Accept', 'application/json');
 
-    // Assertions matching AuthController.register response output
     expect(response.status).toBe(201);
     expect(response.body).toHaveProperty('success', true);
     expect(response.body.user).toHaveProperty('id');
@@ -22,28 +191,21 @@ describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
     expect(response.body.user.username).toBe(testUserPayload.username);
   });
 
-  // it('should return 400 Bad Request if mandatory fields are missing', async () => {
-  //   // Missing email & password
-  //   const response = await request(app).post('/api/v1/auth/register').send({ username: 'invalid_user' });
+  it('should return 400 Bad Request if mandatory fields are missing', async () => {
+    const response = await request(app).post('/api/v1/auth/register').send({ username: 'invalid_user' });
 
-  //   expect(response.status).toBe(400);
-  // });
+    expect(response.status).toBe(400);
+  });
 
-  // it('should return 409 Conflict when registering an existing user email', async () => {
-  //   // First registration
-  //   await request(app).post('/api/v1/auth/register').send(testUserPayload);
-
-  //   // Duplicate registration attempt
-  //   const duplicateResponse = await request(app).post('/api/v1/auth/register').send(testUserPayload);
-
-  //   expect(duplicateResponse.status).toBe(409);
-  // });
-
-  it('should login an existing user and return a JWT token', async () => {
-    // 1. Register user
+  it('U2 : should return 409 Conflict when registering an existing user email', async () => {
     await request(app).post('/api/v1/auth/register').send(testUserPayload);
+    const duplicateResponse = await request(app).post('/api/v1/auth/register').send(testUserPayload);
 
-    // 2. Login
+    expect(duplicateResponse.status).toBe(409);
+  });
+
+  it('U3 : should login an existing user and return a JWT token', async () => {
+    await request(app).post('/api/v1/auth/register').send(testUserPayload);
     const loginResponse = await request(app).post('/api/v1/auth/login').send({
       email: testUserPayload.email,
       password: testUserPayload.password,
@@ -54,63 +216,62 @@ describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
     expect(loginResponse.body.user.email).toBe(testUserPayload.email);
   });
 
-  // it('should fetch the current user profile via GET /api/v1/auth/me when authenticated', async () => {
-  //   // 1. Register
-  //   await request(app).post('/api/v1/auth/register').send(testUserPayload);
+  it('U4 : should fetch the current user profile via GET /api/v1/auth/me when authenticated', async () => {
+    const mePayload = {
+      username: 'api_beekeeper_me',
+      email: 'me@myhives.com',
+      password: 'SecurePassword123!',
+    };
 
-  //   // 2. Login to extract JWT
-  //   const loginRes = await request(app).post('/api/v1/auth/login').send({
-  //     email: testUserPayload.email,
-  //     password: testUserPayload.password,
-  //   });
+    await request(app).post('/api/v1/auth/register').send(mePayload);
+    const loginRes = await request(app).post('/api/v1/auth/login').send({
+      email: mePayload.email,
+      password: mePayload.password,
+    });
+    const token = loginRes.body.token;
+    const profileRes = await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${token}`);
 
-  //   const token = loginRes.body.token;
+    expect(profileRes.status).toBe(200);
+    expect(profileRes.body.success).toBe(true);
+    expect(profileRes.body.user.email).toBe(mePayload.email);
+    expect(profileRes.body.user).not.toHaveProperty('password_hash');
+  });
 
-  //   // 3. Get profile using Bearer Authorization token header
-  //   const profileRes = await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${token}`);
+  it('U5 : should return 401 Unauthorized when accessing /api/v1/auth/me without token', async () => {
+    const response = await request(app).get('/api/v1/auth/me');
 
-  //   expect(profileRes.status).toBe(200);
-  //   expect(profileRes.body.success).toBe(true);
-  //   expect(profileRes.body.user.email).toBe(testUserPayload.email);
-  //   expect(profileRes.body.user).not.toHaveProperty('password_hash');
-  // });
-
-  // it('should return 401 Unauthorized when accessing /api/v1/auth/me without token', async () => {
-  //   const response = await request(app).get('/api/v1/auth/me');
-
-  //   expect(response.status).toBe(401);
-  // });
+    expect(response.status).toBe(401);
+  });
 });
-
-
-// filepath: integration-tests\helpers.ts
 
 
 // filepath: integration-tests\setup.ts
 import { beforeAll, beforeEach, afterAll } from 'vitest';
-import { sequelizeInstance } from '../../src/database/connect.js'; // Y
-import { connectDB } from '../../src/database/connect.js'; // You might need to adjust the path based on your project structure
+import { sequelizeInstance } from '#database/connect.js'; // Y
+import { connectDB } from '#database/connect.js'; // You might need to adjust the path based on your project structure
+import { connectRedis, disconnectRedis } from '#utils/redis.js'; // Import the connectRedis function
 
 beforeAll(async () => {
   // Establish and verify the connection to db_test on port 5433
   // Use db.connect() if using raw 'pg' Pool
   //await sequelizeInstance.authenticate();
   await connectDB();
+  await connectRedis(); // Ensure Redis is connected before running tests
 });
 
 beforeEach(async () => {
-  // Wipe all data and reset auto-incrementing IDs before every single test
-  // Add all your database tables to this list
-  const query = 'TRUNCATE TABLE users, locations, hives RESTART IDENTITY CASCADE;';
-
-  // Execute the raw query
-  await sequelizeInstance.query(query);
+  // // Wipe all data and reset auto-incrementing IDs before every single test
+  // // Add all your database tables to this list
+  // const query = 'TRUNCATE TABLE users, locations, hives RESTART IDENTITY CASCADE;';
+  // // Execute the raw query
+  // await sequelizeInstance.query(query);
 });
 
 afterAll(async () => {
   // Terminate the connection pool so Jest exits cleanly without hanging
   // Use db.end() if using raw 'pg' Pool
   await sequelizeInstance.close();
+  await disconnectRedis(); // Ensure Redis is disconnected after running tests
 });
 
 
@@ -158,22 +319,24 @@ summarize();
 
 // filepath: unit-tests\mocks\MockAdminRepository.ts
 // filepath: test/unit-test/mocks/MockAdminRepository.ts
-import { jest } from 'vitest';
+import { vi, MockedFunction } from 'vitest';
 import { IAdminRepository } from '../../../src/repositories/interfaces/i-admin-repository.js';
 import { RoleCreateDTO, RoleRetrievedDTO, AdminUserRetrievedDTO, UserRoleLinkDTO, UserRoleRetrievedDTO } from '../../../src/services/dto/admin-role-service.dto.js';
+import { Users } from '#database/models-ts/users.js';
 
 export class MockAdminRepository implements IAdminRepository {
   // --- Role Management ---
-  createRole: jest.MockedFunction<(data: RoleCreateDTO) => Promise<RoleRetrievedDTO>> = vi.fn();
-  findAllRoles: jest.MockedFunction<() => Promise<RoleRetrievedDTO[]>> = vi.fn();
+  createRole: MockedFunction<(data: RoleCreateDTO) => Promise<RoleRetrievedDTO>> = vi.fn();
+  findAllRoles: MockedFunction<() => Promise<RoleRetrievedDTO[]>> = vi.fn();
 
   // --- User Management ---
-  findAllUsersWithRoles: jest.MockedFunction<() => Promise<AdminUserRetrievedDTO[]>> = vi.fn();
-  findUserById: jest.MockedFunction<(id: string) => Promise<AdminUserRetrievedDTO | null>> = vi.fn();
+  findAllUsersWithRoles: MockedFunction<() => Promise<AdminUserRetrievedDTO[]>> = vi.fn();
+  findUserById: MockedFunction<(id: string) => Promise<AdminUserRetrievedDTO | null>> = vi.fn();
+  getUsersByRoleId: MockedFunction<(roleId: number) => Promise<Users[]>> = vi.fn();
 
   // --- User-Role Management ---
-  assignRoleToUser: jest.MockedFunction<(link: UserRoleLinkDTO) => Promise<UserRoleRetrievedDTO>> = vi.fn();
-  removeUserRole: jest.MockedFunction<(userId: string, roleId: string) => Promise<boolean>> = vi.fn();
+  assignRoleToUser: MockedFunction<(link: UserRoleLinkDTO) => Promise<UserRoleRetrievedDTO>> = vi.fn();
+  removeUserRole: MockedFunction<(userId: string, roleId: string) => Promise<boolean>> = vi.fn();
 
   /**
    * Static helper to create a fresh instance of the mock repository.
@@ -193,6 +356,7 @@ export class MockAdminRepository implements IAdminRepository {
     this.findUserById.mockReset();
     this.assignRoleToUser.mockReset();
     this.removeUserRole.mockReset();
+    this.getUsersByRoleId.mockReset();
   }
 }
 
@@ -242,9 +406,10 @@ const mockHiveInspectionRetrieved: HiveInspectionServiceRetrievedDTO = {
   other_notes: 'Initial inspection notes',
   created_at: new Date('2023-01-01T00:00:00Z'),
   updated_at: new Date('2023-01-01T00:00:00Z'),
-  hiveInspections_majorInspection: {
+  major_inspection: {
     major_inspection_id: majorInspectionId,
-    inspection_date: new Date('2023-01-01'),
+    location_id: locationId,
+    inspection_date: new Date('2023-01-01').toISOString(),
     general_notes: 'Good overall health',
   },
 };
@@ -389,7 +554,7 @@ export class MockHiveInspectionRepository implements IHiveInspectionRepository {
 
 // filepath: unit-tests\mocks\MockHiveRepository.ts
 import { IHiveRepository } from '../../../src/repositories/interfaces/i-hive-repository.js';
-import { jest } from 'vitest';
+import { vi, MockedFunction } from 'vitest';
 import { HiveServiceRetrievedDTO, HiveServiceCreateDTO, HiveServiceUpdateDTO } from '../../../src/services/dto/hive-service.dto.js';
 
 const hiveId = 'hive-uuid-123';
@@ -400,8 +565,8 @@ const locationId = 'location-uuid-456';
 const mockHiveRetrieved: HiveServiceRetrievedDTO = {
   hive_id: hiveId,
   location_id: locationId,
-  name: 'Test Hive',
-  type: 'Langstroth',
+  hive_name: 'Test Hive',
+  description: 'Langstroth',
   created_at: new Date(),
   updated_at: new Date(),
 };
@@ -409,8 +574,8 @@ const mockHiveRetrieved: HiveServiceRetrievedDTO = {
 // that would be used as input for creating a new hive
 const mockHiveCreated: HiveServiceCreateDTO = {
   location_id: locationId,
-  name: 'Test Hive',
-  type: 'Top-Bar',
+  hive_name: 'Test Hive',
+  description: 'Langstroth',
 };
 
 // tghat would be used as output after creation
@@ -423,7 +588,7 @@ const mockHiveCreatedAfter: HiveServiceRetrievedDTO = {
 
 // that would be used as input for updating an existing hive
 const mockHiveUpdated: HiveServiceUpdateDTO = {
-  name: 'Updated Test Hive',
+  hive_name: 'Updated Test Hive',
 };
 
 const mockHiveUpdatedAfter: HiveServiceRetrievedDTO = {
@@ -434,12 +599,12 @@ const mockHiveUpdatedAfter: HiveServiceRetrievedDTO = {
 
 // Implement the interface with Jest mock functions
 export class MockHiveRepository implements IHiveRepository {
-  create: jest.MockedFunction<(hive: HiveServiceCreateDTO) => Promise<HiveServiceRetrievedDTO>> = vi.fn();
-  update: jest.MockedFunction<(id: string, hive: HiveServiceUpdateDTO) => Promise<[number, HiveServiceRetrievedDTO[]]>> = vi.fn();
-  findById: jest.MockedFunction<(hiveId: string, locationId?: string) => Promise<HiveServiceRetrievedDTO | null>> = vi.fn();
-  findAllByLocationId: jest.MockedFunction<(locationId: string) => Promise<HiveServiceRetrievedDTO[]>> = vi.fn();
-  delete: jest.MockedFunction<(id: string, locationId?: string) => Promise<number>> = vi.fn();
-  deleteAll: jest.MockedFunction<(locationId: string) => Promise<number>> = vi.fn();
+  create: MockedFunction<(hive: HiveServiceCreateDTO) => Promise<HiveServiceRetrievedDTO>> = vi.fn();
+  update: MockedFunction<(id: string, hive: HiveServiceUpdateDTO) => Promise<[number, HiveServiceRetrievedDTO[]]>> = vi.fn();
+  findById: MockedFunction<(hiveId: string, locationId?: string) => Promise<HiveServiceRetrievedDTO | null>> = vi.fn();
+  findAllByLocationId: MockedFunction<(locationId: string) => Promise<HiveServiceRetrievedDTO[]>> = vi.fn();
+  delete: MockedFunction<(id: string, locationId?: string) => Promise<number>> = vi.fn();
+  deleteAll: MockedFunction<(locationId: string) => Promise<number>> = vi.fn();
 
   // Helper properties and methods for test setup
   public static mockHiveRetrieved = mockHiveRetrieved;
@@ -471,9 +636,9 @@ export class MockHiveRepository implements IHiveRepository {
 
 
 // filepath: unit-tests\mocks\MockLocationRepository.ts
-import { jest } from 'vitest';
-import { ILocationRepository } from '../../../src/repositories/interfaces/i-location-repository.ts';
-import { LocationServiceCreateDTO, LocationServiceUpdateDTO, LocationServiceRetrievedDTO } from '../../../src/services/dto/location-service.dto.ts';
+import { vi, MockedFunction } from 'vitest';
+import { ILocationRepository } from '../../../src/repositories/interfaces/i-location-repository.js';
+import { LocationServiceCreateDTO, LocationServiceUpdateDTO, LocationServiceRetrievedDTO } from '../../../src/services/dto/location-service.dto.js';
 // --- Interfaces for Location DTOs (Mimicking the service DTOs) ---
 
 // export interface LocationServiceRetrievedDTO {
@@ -535,11 +700,11 @@ export class MockLocationRepository implements ILocationRepository {
   static mockLocationId = mockLocationId;
 
   // Jest Mocks for Repository methods
-  create: jest.MockedFunction<(location: LocationServiceCreateDTO) => Promise<LocationServiceRetrievedDTO>> = vi.fn();
-  findById: jest.MockedFunction<(id: string) => Promise<LocationServiceRetrievedDTO | null>> = vi.fn();
-  findAllByUserId: jest.MockedFunction<(userId: string) => Promise<LocationServiceRetrievedDTO[]>> = vi.fn();
-  update: jest.MockedFunction<(id: string, location: LocationServiceUpdateDTO) => Promise<[number, LocationServiceRetrievedDTO[]]>> = vi.fn();
-  delete: jest.MockedFunction<(id: string) => Promise<number>> = vi.fn();
+  create: MockedFunction<(location: LocationServiceCreateDTO) => Promise<LocationServiceRetrievedDTO>> = vi.fn();
+  findById: MockedFunction<(id: string) => Promise<LocationServiceRetrievedDTO | null>> = vi.fn();
+  findAllByUserId: MockedFunction<(userId: string) => Promise<LocationServiceRetrievedDTO[]>> = vi.fn();
+  update: MockedFunction<(id: string, location: LocationServiceUpdateDTO) => Promise<[number, LocationServiceRetrievedDTO[]]>> = vi.fn();
+  delete: MockedFunction<(id: string) => Promise<number>> = vi.fn();
   //create = jest.fn<ILocationRepository['create']>();
   //readById = jest.fn<ILocationRepository['readById']>();
   // readAllByUserId = jest.fn<ILocationRepository['readAllByUserId']>();
@@ -560,7 +725,7 @@ export class MockLocationRepository implements ILocationRepository {
 
 import { IMajorInspectionRepository } from '../../../src/repositories/interfaces/i-major-inspection-repository.js';
 import { MajorInspectionServiceRetrievedDTO, MajorInspectionServiceCreateDTO, MajorInspectionServiceUpdateDTO } from '../../../src/services/dto/major-inspection-service.dto.js';
-import { jest } from 'vitest';
+import { vi, MockedFunction } from 'vitest';
 
 const inspectionId = 'major-inspection-uuid-789';
 const locationId = 'location-uuid-456';
@@ -570,39 +735,35 @@ const userId = 'user-uuid-123';
 const mockInspectionRetrieved: MajorInspectionServiceRetrievedDTO = {
   major_inspection_id: inspectionId,
   location_id: locationId,
-  inspection_date: new Date('2024-10-20'),
-  inspection_type: 'Spring',
-  description: 'First spring inspection of the season.',
+  inspection_date: new Date('2024-10-20').toISOString(),
+  general_notes: 'First spring inspection of the season.',
   created_at: new Date(),
   updated_at: new Date(),
 };
 
 const mockInspectionCreated: MajorInspectionServiceCreateDTO = {
   location_id: locationId,
-  inspection_date: new Date('2024-10-20'),
-  inspection_type: 'Autumn',
-  description: 'Preparation for winter.',
+  inspection_date: new Date('2024-10-20').toISOString(),
+  general_notes: 'Preparation for winter.',
 };
 
 const mockInspectionUpdated: MajorInspectionServiceUpdateDTO = {
-  description: 'Updated description for Spring 2024.',
+  general_notes: 'Updated description for Spring 2024.',
 };
 
 // Implement the interface with Jest mock functions
 export class MockMajorInspectionRepository implements IMajorInspectionRepository {
   // CRUD Methods
-  create: jest.MockedFunction<(inspection: MajorInspectionServiceCreateDTO) => Promise<MajorInspectionServiceRetrievedDTO>> = vi.fn();
-  update: jest.MockedFunction<
-    (majorInspectionId: string, locationId: string, inspection: MajorInspectionServiceUpdateDTO) => Promise<[number, MajorInspectionServiceRetrievedDTO[]]>
-  > = vi.fn();
+  create: MockedFunction<(inspection: MajorInspectionServiceCreateDTO) => Promise<MajorInspectionServiceRetrievedDTO>> = vi.fn();
+  update: MockedFunction<(majorInspectionId: string, locationId: string, inspection: MajorInspectionServiceUpdateDTO) => Promise<[number, MajorInspectionServiceRetrievedDTO[]]>> =
+    vi.fn();
 
-  findById: jest.MockedFunction<(majorInspectionId: string, locationId?: string) => Promise<MajorInspectionServiceRetrievedDTO | null>> = vi.fn();
-  findAllByLocationId: jest.MockedFunction<(locationId: string) => Promise<MajorInspectionServiceRetrievedDTO[]>> = vi.fn();
-  delete: jest.MockedFunction<(majorInspectionId: string, locationId?: string) => Promise<number>> = vi.fn();
+  findById: MockedFunction<(majorInspectionId: string, locationId?: string) => Promise<MajorInspectionServiceRetrievedDTO | null>> = vi.fn();
+  findAllByLocationId: MockedFunction<(locationId: string) => Promise<MajorInspectionServiceRetrievedDTO[]>> = vi.fn();
+  delete: MockedFunction<(majorInspectionId: string, locationId?: string) => Promise<number>> = vi.fn();
 
   // Custom Ownership Check Method (For service to call before some operations, or for full ownership check)
-  findInspectionByLocationAndUser: jest.MockedFunction<(majorInspectionId: string, locationId: string, userId: string) => Promise<MajorInspectionServiceRetrievedDTO | null>> =
-    vi.fn();
+  findInspectionByLocationAndUser: MockedFunction<(majorInspectionId: string, locationId: string, userId: string) => Promise<MajorInspectionServiceRetrievedDTO | null>> = vi.fn();
 
   // Helper properties and methods for test setup
   public static mockInspectionRetrieved = mockInspectionRetrieved;
@@ -636,7 +797,7 @@ export class MockMajorInspectionRepository implements IMajorInspectionRepository
 //import { IUserRepository } from '../../../src/repositories/interfaces/IUserRepository.js';
 import { IUserRepository } from '../../../src/repositories/interfaces/i-user-repository.js';
 import { UserRetrievedDTO, UserCreationDTO, UserUpdateDTO } from '../../../src/services/dto/user-service.dto.js';
-import { jest } from 'vitest';
+import { vi, MockedFunction } from 'vitest';
 
 // Define the shape of a mock user for testing purposes
 const mockUser: UserRetrievedDTO = {
@@ -648,6 +809,7 @@ const mockUser: UserRetrievedDTO = {
   updated_at: new Date(),
   roles: ['user'],
   google_id: 'test-google-id-456',
+  is_active: true,
 };
 
 // Implement the interface with Jest mock functions
@@ -655,21 +817,23 @@ export class MockUserRepository implements IUserRepository {
   // Use vi.fn() for methods you want to track or control
 
   // readByEmail must return Promise<UserRetrievedDTO | null>
-  readByEmail: jest.MockedFunction<(email: string) => Promise<UserRetrievedDTO | null>> = vi.fn();
+  readByEmail: MockedFunction<(email: string) => Promise<UserRetrievedDTO | null>> = vi.fn();
 
-  readById: jest.MockedFunction<(id: string) => Promise<UserRetrievedDTO | null>> = vi.fn();
+  readById: MockedFunction<(id: string) => Promise<UserRetrievedDTO | null>> = vi.fn();
 
-  create: jest.MockedFunction<(data: UserCreationDTO) => Promise<UserRetrievedDTO>> = vi.fn();
+  create: MockedFunction<(data: UserCreationDTO) => Promise<UserRetrievedDTO>> = vi.fn();
 
-  readAll: jest.MockedFunction<() => Promise<UserRetrievedDTO[]>> = vi.fn();
+  createWithDefaultRole: MockedFunction<(data: UserCreationDTO, defaultRoleName?: string) => Promise<UserRetrievedDTO>> = vi.fn();
 
-  update: jest.MockedFunction<(id: string, data: UserUpdateDTO) => Promise<[number, UserRetrievedDTO[]]>> = vi.fn();
+  readAll: MockedFunction<() => Promise<UserRetrievedDTO[]>> = vi.fn();
 
-  delete: jest.MockedFunction<(id: string) => Promise<number>> = vi.fn();
+  update: MockedFunction<(id: string, data: UserUpdateDTO) => Promise<[number, UserRetrievedDTO[]]>> = vi.fn();
 
-  findUserWithRoles: jest.MockedFunction<(email: string) => Promise<UserRetrievedDTO | null>> = vi.fn();
+  delete: MockedFunction<(id: string) => Promise<number>> = vi.fn();
 
-  readByGoogleId: jest.MockedFunction<(googleId: string) => Promise<UserRetrievedDTO | null>> = vi.fn();
+  findUserWithRoles: MockedFunction<(email: string) => Promise<UserRetrievedDTO | null>> = vi.fn();
+
+  readByGoogleId: MockedFunction<(googleId: string) => Promise<UserRetrievedDTO | null>> = vi.fn();
 
   // Helper properties and methods for test setup
   public static mockUser = mockUser;
@@ -683,6 +847,7 @@ export class MockUserRepository implements IUserRepository {
     mockRepo.readById.mockResolvedValue(MockUserRepository.mockUser);
     mockRepo.readByEmail.mockResolvedValue(null); // Default to not finding a user by email to allow creation tests
     mockRepo.create.mockImplementation((userData: UserCreationDTO) => Promise.resolve({ ...MockUserRepository.mockUser, ...userData, user_id: 'new-id-' + Math.random() }));
+    mockRepo.createWithDefaultRole.mockImplementation((userData: UserCreationDTO) => Promise.resolve({ ...MockUserRepository.mockUser, ...userData, user_id: 'new-id-' + Math.random() }));
     mockRepo.update.mockResolvedValue([1, [MockUserRepository.mockUser]]);
     mockRepo.delete.mockResolvedValue(1);
     mockRepo.readAll.mockResolvedValue([MockUserRepository.mockUser]);
@@ -696,10 +861,10 @@ export class MockUserRepository implements IUserRepository {
 
 // filepath: unit-tests\services\adminService.test.ts
 // filepath: tests/unit-tests/services/adminService.test.ts
-import { AdminService } from '../../../src/services/admin-service.ts';
-import { MockAdminRepository } from '../mocks/MockAdminRepository.ts';
-import { AdminUserRetrievedDTO, RoleRetrievedDTO, UserRoleLinkDTO, UserRoleRetrievedDTO } from '../../../src/services/dto/admin-role-service.dto.ts';
-import { jest } from 'vitest';
+import { AdminService } from '../../../src/services/admin-service.js';
+import { MockAdminRepository } from '../mocks/MockAdminRepository.js';
+import { AdminUserRetrievedDTO, RoleRetrievedDTO, UserRoleLinkDTO, UserRoleRetrievedDTO } from '../../../src/services/dto/admin-role-service.dto.js';
+import { vi, describe, beforeAll, beforeEach, it, expect, afterAll, afterEach } from 'vitest';
 //import { mock } from 'node:test';
 
 describe('AdminService - Full Suite', () => {
@@ -765,7 +930,7 @@ describe('AdminService - Full Suite', () => {
     it('should link a role to a user successfully', async () => {
       // arrange
       const linkData = { user_id: mockUserId, role_id: mockRoleId };
-      const expected: UserRoleRetrievedDTO = { id: 99, ...linkData };
+      const expected: UserRoleRetrievedDTO = { ...linkData };
       mockRepo.assignRoleToUser.mockResolvedValueOnce(expected);
 
       // act
@@ -931,7 +1096,7 @@ describe('AdminService - Full Suite', () => {
 
       it('5. assignRoleToUser: should link a role to a user successfully', async () => {
         const inputdata: UserRoleLinkDTO = { user_id: mockUserId, role_id: mockRoleId };
-        const expected: UserRoleRetrievedDTO = { id: 99, ...inputdata };
+        const expected: UserRoleRetrievedDTO = { ...inputdata };
         mockRepo.assignRoleToUser.mockResolvedValueOnce(expected);
         const result = await adminService.assignRoleToUser(inputdata);
 
@@ -1015,9 +1180,10 @@ describe('AdminService - Full Suite', () => {
 
       it('17. assignRoleToUser: should handle re-assigning an existing role', async () => {
         // Logic check: does your DB findOrCreate or throw? Assuming repo handles it.
-        mockRepo.assignRoleToUser.mockResolvedValueOnce({ id: 10, role_id: mockRoleId } as UserRoleRetrievedDTO);
+        mockRepo.assignRoleToUser.mockResolvedValueOnce({ user_id: mockUserId, role_id: mockRoleId });
         const result = await adminService.assignRoleToUser({ user_id: mockUserId, role_id: mockRoleId });
-        expect(result.id).toBe(10);
+        expect(result.user_id).toBe(mockUserId);
+        expect(result.role_id).toBe(mockRoleId);
       });
 
       it('18. removeRoleFromUser: should handle IDs that are already null/missing', async () => {
@@ -1029,24 +1195,24 @@ describe('AdminService - Full Suite', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   afterAll(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
   });
 });
 
 
 // filepath: unit-tests\services\hiveInspectionService.test.ts
 // Use the actual service class and MajorInspectionService dependency
-import { HiveInspectionService } from '../../../src/services/hive-inspection-service.ts'; // Adjust path as needed
-import { MajorInspectionService } from '../../../src/services/major-inspection-service.ts'; // Adjust path as needed
+import { HiveInspectionService } from '../../../src/services/hive-inspection-service.js'; // Adjust path as needed
+import { MajorInspectionService } from '../../../src/services/major-inspection-service.js'; // Adjust path as needed
 
 // Import necessary types and mock implementation
-// import { IHiveInspectionRepository } from '../../../src/repositories/interfaces/i-hive-inspection-repository.ts';
-// import { HiveInspectionServiceCreateDTO, HiveInspectionServiceRetrievedDTO, HiveInspectionServiceUpdateDTO } from '../../../src/services/dto/hive-inspection-service.dto.ts';
-import { MockHiveInspectionRepository } from '../mocks/MockHiveInspectionRepository.ts'; // Adjust path as needed
+// import { IHiveInspectionRepository } from '../../../src/repositories/interfaces/i-hive-inspection-repository.js';
+// import { HiveInspectionServiceCreateDTO, HiveInspectionServiceRetrievedDTO, HiveInspectionServiceUpdateDTO } from '../../../src/services/dto/hive-inspection-service.dto.js';
+import { MockHiveInspectionRepository } from '../mocks/MockHiveInspectionRepository.js'; // Adjust path as needed
 
 import { beforeEach, describe, it, expect } from 'vitest';
 import { vi, Mocked } from 'vitest';
@@ -1247,12 +1413,12 @@ describe('HiveInspectionService Unit Tests', () => {
 
 
 // filepath: unit-tests\services\hiveService.test.ts
-import { HiveService } from '../../../src/services/hive-service.ts';
-import { MockHiveRepository } from '../mocks/MockHiveRepository.ts'; // Assuming this is the path
-import { IHiveRepository } from '../../../src/repositories/interfaces/i-hive-repository.ts';
-import { HiveServiceCreateDTO, HiveServiceRetrievedDTO, HiveServiceUpdateDTO } from '../../../src/services/dto/hive-service.dto.ts'; // Assuming you have DTOs for the service
+import { HiveService } from '../../../src/services/hive-service.js';
+import { MockHiveRepository } from '../mocks/MockHiveRepository.js'; // Assuming this is the path
+import { IHiveRepository } from '../../../src/repositories/interfaces/i-hive-repository.js';
+import { HiveServiceCreateDTO, HiveServiceRetrievedDTO, HiveServiceUpdateDTO } from '../../../src/services/dto/hive-service.dto.js'; // Assuming you have DTOs for the service
 import httpStatus from 'http-status';
-import { beforeEach, describe, it, expect, jest } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 
 // --- MOCK DATA ---
 const MOCK_USER_ID = MockHiveRepository.mockHiveId; //'user-7890';
@@ -1268,10 +1434,8 @@ const MOCK_HIVE_UPDATED_AFTER = MockHiveRepository.mockHiveUpdatedAfter;
 const MOCK_HIVE: HiveServiceRetrievedDTO = {
   hive_id: MOCK_HIVE_ID,
   location_id: MOCK_LOCATION_ID,
-  hive_number: 'Hive 1A',
+  hive_name: 'Hive 1A',
   description: 'First Langstroth hive at test location',
-  supers_count: 2,
-  brood_frames_count: 10,
   created_at: new Date('2025-10-27T10:00:00.000Z'),
   updated_at: new Date('2025-10-27T10:00:00.000Z'),
 };
@@ -1279,10 +1443,8 @@ const MOCK_HIVE: HiveServiceRetrievedDTO = {
 const MOCK_HIVE2: HiveServiceRetrievedDTO = {
   hive_id: `${MOCK_HIVE_ID}-2`,
   location_id: MOCK_LOCATION_ID,
-  hive_number: `Hive 2A`,
+  hive_name: `Hive 2A`,
   description: 'First Langstroth hive at test location',
-  supers_count: 5,
-  brood_frames_count: 8,
   created_at: new Date('2025-10-27T10:00:00.000Z'),
   updated_at: new Date('2025-10-27T10:00:00.000Z'),
 };
@@ -1314,7 +1476,7 @@ describe('HiveService', () => {
     hiveService = new HiveService(mockHiveRepository);
 
     // 3. Clear all mock calls before each test (best practice with spies)
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   // ------------------------------------------------------------------
@@ -1325,7 +1487,7 @@ describe('HiveService', () => {
       // Arrange
       const expectedHives = [MOCK_HIVE, MOCK_HIVE2];
       // Spy on the repository method and mock its implementation
-      const findAllByLocationIdSpy = jest.spyOn(mockHiveRepository, 'findAllByLocationId').mockResolvedValue(expectedHives);
+      const findAllByLocationIdSpy = vi.spyOn(mockHiveRepository, 'findAllByLocationId').mockResolvedValue(expectedHives);
 
       // Act
       const result = await hiveService.getHivesByLocationId(MOCK_LOCATION_ID);
@@ -1338,7 +1500,7 @@ describe('HiveService', () => {
 
     it('should return an empty array if no hives are found', async () => {
       // Arrange
-      const findAllByLocationIdSpy = jest.spyOn(mockHiveRepository, 'findAllByLocationId').mockResolvedValue([]);
+      const findAllByLocationIdSpy = vi.spyOn(mockHiveRepository, 'findAllByLocationId').mockResolvedValue([]);
 
       // Act
       const result = await hiveService.getHivesByLocationId(MOCK_LOCATION_ID);
@@ -1350,7 +1512,7 @@ describe('HiveService', () => {
 
     it('should return an empty array if location is not existend', async () => {
       // Arrange
-      const findAllByLocationIdSpy = jest.spyOn(mockHiveRepository, 'findAllByLocationId').mockResolvedValue([]);
+      const findAllByLocationIdSpy = vi.spyOn(mockHiveRepository, 'findAllByLocationId').mockResolvedValue([]);
 
       // Act
       const result = await hiveService.getHivesByLocationId('non-existent-location-id');
@@ -1367,10 +1529,10 @@ describe('HiveService', () => {
   describe('getHiveById', () => {
     it('should return the hive when found', async () => {
       // Arrange
-      const findByIdSpy = jest.spyOn(mockHiveRepository, 'findById').mockResolvedValue(MOCK_HIVE_RETRIEVED);
+      const findByIdSpy = vi.spyOn(mockHiveRepository, 'findById').mockResolvedValue(MOCK_HIVE_RETRIEVED);
 
       // Act
-      const result = await hiveService.getHiveById(MOCK_HIVE_RETRIEVED.location_id, MOCK_HIVE_RETRIEVED.hive_id);
+      const result = await hiveService.getHiveById(MOCK_HIVE_RETRIEVED.location_id, MOCK_HIVE_RETRIEVED.hive_id!);
 
       // Assert
       expect(findByIdSpy).toHaveBeenCalledWith(MOCK_HIVE_RETRIEVED.hive_id, MOCK_HIVE_RETRIEVED.location_id);
@@ -1379,7 +1541,7 @@ describe('HiveService', () => {
 
     it('should return null if the hive is not found ', async () => {
       // Arrange
-      const findByIdSpy = jest.spyOn(mockHiveRepository, 'findById').mockResolvedValue(null);
+      const findByIdSpy = vi.spyOn(mockHiveRepository, 'findById').mockResolvedValue(null);
 
       // Act
       const result = await hiveService.getHiveById(MOCK_LOCATION_ID, 'non-existent-hive-id');
@@ -1397,7 +1559,7 @@ describe('HiveService', () => {
     it('should successfully create and return a new hive', async () => {
       // Arrange
 
-      const createSpy = jest.spyOn(mockHiveRepository, 'create').mockResolvedValue(MOCK_HIVE_CREATED_AFTER);
+      const createSpy = vi.spyOn(mockHiveRepository, 'create').mockResolvedValue(MOCK_HIVE_CREATED_AFTER);
 
       // Act
       const result = await hiveService.createHive(MOCK_HIVE_CREATED);
@@ -1420,12 +1582,12 @@ describe('HiveService', () => {
       // Arrange
       // const updatedHive = { ...MOCK_HIVE, ...MOCK_HIVE_UPDATE_DATA, updated_at: new Date() };
       // 1. Mock the findById call to ensure the hive exists and is owned
-      const findByIdSpy = jest.spyOn(mockHiveRepository, 'findById').mockResolvedValue(MOCK_HIVE_UPDATED_AFTER);
+      const findByIdSpy = vi.spyOn(mockHiveRepository, 'findById').mockResolvedValue(MOCK_HIVE_UPDATED_AFTER);
       // 2. Mock the update call (which usually returns [count, [updatedObject]])
-      const updateSpy = jest.spyOn(mockHiveRepository, 'update').mockResolvedValue([1, [MOCK_HIVE_UPDATED_AFTER]]);
+      const updateSpy = vi.spyOn(mockHiveRepository, 'update').mockResolvedValue([1, [MOCK_HIVE_UPDATED_AFTER]]);
 
       // Act
-      const result = await hiveService.updateHive(MOCK_HIVE_UPDATED_AFTER.hive_id, MOCK_HIVE_UPDATE);
+      const result = await hiveService.updateHive(MOCK_HIVE_UPDATED_AFTER.hive_id!, MOCK_HIVE_UPDATE);
 
       // Assert
       expect(findByIdSpy).toHaveBeenCalledWith(MOCK_HIVE_UPDATED_AFTER.hive_id);
@@ -1435,8 +1597,8 @@ describe('HiveService', () => {
 
     it('should return null if the hive to update is not found', async () => {
       // Arrange
-      const findByIdSpy = jest.spyOn(mockHiveRepository, 'findById').mockResolvedValue(null);
-      const updateSpy = jest.spyOn(mockHiveRepository, 'update'); // Should not be called
+      const findByIdSpy = vi.spyOn(mockHiveRepository, 'findById').mockResolvedValue(null);
+      const updateSpy = vi.spyOn(mockHiveRepository, 'update'); // Should not be called
 
       // Act
       const result = await hiveService.updateHive('non-existent-id', MOCK_HIVE_UPDATE);
@@ -1455,7 +1617,7 @@ describe('HiveService', () => {
     it('should return true if the hive is successfully deleted', async () => {
       // Arrange
       // Mock the delete method to return a count of deleted rows (1 for success)
-      const deleteSpy = jest.spyOn(mockHiveRepository, 'delete').mockResolvedValue(1);
+      const deleteSpy = vi.spyOn(mockHiveRepository, 'delete').mockResolvedValue(1);
 
       // Act
       const result = await hiveService.deleteHive(MOCK_LOCATION_ID, MOCK_HIVE_ID);
@@ -1468,7 +1630,7 @@ describe('HiveService', () => {
     it('should return false if the hive was not found or not owned', async () => {
       // Arrange
       // Mock the delete method to return 0 deleted rows
-      const deleteSpy = jest.spyOn(mockHiveRepository, 'delete').mockResolvedValue(0);
+      const deleteSpy = vi.spyOn(mockHiveRepository, 'delete').mockResolvedValue(0);
 
       // Act
       const result = await hiveService.deleteHive('non-existent-location-id', 'non-existent-hive-id');
@@ -1482,13 +1644,13 @@ describe('HiveService', () => {
 
 
 // filepath: unit-tests\services\locationService.test.ts
-import { LocationService } from '../../../src/services/location-service.ts';
-import { MockLocationRepository, mockLocation, mockUserId, mockLocationId } from '../mocks/MockLocationRepository.ts'; // Use generated mock
-import { ILocationRepository } from '../../../src/repositories/interfaces/i-location-repository.ts';
-import { LocationServiceCreateDTO, LocationServiceUpdateDTO, LocationServiceRetrievedDTO } from '../../../src/services/dto/location-service.dto.ts';
+import { LocationService } from '../../../src/services/location-service.js';
+import { MockLocationRepository, mockLocation, mockUserId, mockLocationId } from '../mocks/MockLocationRepository.js'; // Use generated mock
+import { ILocationRepository } from '../../../src/repositories/interfaces/i-location-repository.js';
+import { LocationServiceCreateDTO, LocationServiceUpdateDTO, LocationServiceRetrievedDTO } from '../../../src/services/dto/location-service.dto.js';
 
 import httpStatus from 'http-status';
-import { beforeEach, describe, it, expect, jest } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 
 // Mock the CustomError class since it's used for error throwing in the service
 // This assumes CustomError is a class that accepts a message and has a statusCode property.
@@ -1515,7 +1677,7 @@ beforeEach(() => {
   locationService = new LocationService(mockLocationRepository as ILocationRepository);
 
   // Clear mock history before each test to ensure tests are isolated
-  jest.clearAllMocks();
+  vi.clearAllMocks();
 });
 
 describe('LocationService', () => {
@@ -1697,11 +1859,11 @@ describe('LocationService', () => {
 
 
 // filepath: unit-tests\services\majorInspectionService.test.ts
-import { MajorInspectionService } from '../../../src/services/major-inspection-service.ts'; // Adjust path as needed
-import { MockMajorInspectionRepository } from '../mocks/MockMajorInspectionRepository.ts';
-import { IMajorInspectionRepository } from '../../../src/repositories/interfaces/i-major-inspection-repository.ts';
-import { MajorInspectionServiceCreateDTO, MajorInspectionServiceRetrievedDTO, MajorInspectionServiceUpdateDTO } from '../../../src/services/dto/major-inspection-service.dto.ts';
-import { beforeEach, describe, it, expect, jest } from 'vitest';
+import { MajorInspectionService } from '../../../src/services/major-inspection-service.js'; // Adjust path as needed
+import { MockMajorInspectionRepository } from '../mocks/MockMajorInspectionRepository.js';
+import { IMajorInspectionRepository } from '../../../src/repositories/interfaces/i-major-inspection-repository.js';
+import { MajorInspectionServiceCreateDTO, MajorInspectionServiceRetrievedDTO, MajorInspectionServiceUpdateDTO } from '../../../src/services/dto/major-inspection-service.dto.js';
+import { beforeEach, describe, it, expect, vi, MockedFunction } from 'vitest';
 
 // --- MOCK DATA ---
 const MOCK_USER_ID = MockMajorInspectionRepository.mockUserId;
@@ -1710,12 +1872,12 @@ const MOCK_INSPECTION_ID = MockMajorInspectionRepository.mockMajorInspectionId;
 const MOCK_INSPECTION_RETRIEVED = MockMajorInspectionRepository.mockInspectionRetrieved;
 const MOCK_INSPECTION_CREATED_DATA: MajorInspectionServiceCreateDTO = MockMajorInspectionRepository.mockInspectionCreated;
 const MOCK_INSPECTION_UPDATE_DATA: MajorInspectionServiceUpdateDTO = {
-  description: 'Updated Test Description',
+  general_notes: 'Updated Test Description',
   location_id: MOCK_LOCATION_ID,
 };
 const MOCK_INSPECTION_LIST: MajorInspectionServiceRetrievedDTO[] = [
   MOCK_INSPECTION_RETRIEVED,
-  { ...MOCK_INSPECTION_RETRIEVED, major_inspection_id: 'inspection-uuid-999', description: 'Summer Check' },
+  { ...MOCK_INSPECTION_RETRIEVED, major_inspection_id: 'inspection-uuid-999', general_notes: 'Summer Check' },
 ];
 
 describe('MajorInspectionService testing', () => {
@@ -1727,7 +1889,7 @@ describe('MajorInspectionService testing', () => {
     mockRepository = MockMajorInspectionRepository.createMockInstance();
     // The service must be initialized with the mocked repository (Dependency Injection)
     majorInspectionService = new MajorInspectionService(mockRepository as IMajorInspectionRepository);
-    jest.clearAllMocks(); // Clear call counts on the mock functions
+    vi.clearAllMocks(); // Clear call counts on the mock functions
   });
 
   // ------------------------------------------------------------------
@@ -1804,7 +1966,7 @@ describe('MajorInspectionService testing', () => {
         expect(mockRepository.create).toHaveBeenCalledWith(
           expect.objectContaining({
             location_id: MOCK_LOCATION_ID,
-            inspection_type: MOCK_INSPECTION_CREATED_DATA.inspection_type,
+            general_notes: MOCK_INSPECTION_CREATED_DATA.general_notes,
           })
         );
         expect(result).toEqual(MOCK_INSPECTION_RETRIEVED);
@@ -1884,10 +2046,10 @@ describe('MajorInspectionService testing', () => {
 
 
 // filepath: unit-tests\services\userService.test.ts
-import { UserService } from '../../../src/services/user-service.ts';
-import { MockUserRepository } from '../mocks/MockUserRepository.ts'; // Assuming you put the mock in a /mocks folder
-import { IUserRepository } from '../../../src/repositories/interfaces/i-user-repository.ts';
-import { UserCreationDTO, UserUpdateDTO, UserRetrievedDTO } from '../../../src/services/dto/user-service.dto.ts';
+import { UserService } from '../../../src/services/user-service.js';
+import { MockUserRepository } from '../mocks/MockUserRepository.js'; // Assuming you put the mock in a /mocks folder
+import { IUserRepository } from '../../../src/repositories/interfaces/i-user-repository.js';
+import { UserCreationDTO, UserUpdateDTO, UserRetrievedDTO } from '../../../src/services/dto/user-service.dto.js';
 import httpStatus from 'http-status';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 
@@ -1978,6 +2140,7 @@ describe('UserService testing', () => {
         email: 'google@test.com',
         created_at: new Date(),
         roles: [], // Usually roles are empty or default for new OAuth users
+        is_active: true,
       };
       mockUserRepository.readByGoogleId.mockResolvedValueOnce(mockUser);
 
@@ -2007,7 +2170,9 @@ describe('UserService testing', () => {
       username: 'NewGuy',
       email: newUserEmail,
       password_hash: 'newHashedPass',
+      is_active: true,
     };
+
     const createdUser: UserRetrievedDTO = {
       ...mockUser,
       ...newUser,
@@ -2058,6 +2223,7 @@ describe('UserService testing', () => {
         email: email,
         created_at: new Date(),
         roles: ['admin', 'user'],
+        is_active: true,
       };
       mockUserRepository.findUserWithRoles.mockResolvedValueOnce(mockUserWithRoles);
 
@@ -2150,7 +2316,7 @@ describe('UserService testing', () => {
 
 // filepath: vitest.config.int.ts
 import { defineConfig } from 'vitest/config';
-import tsconfigPaths from 'vite-tsconfig-paths';
+// import tsconfigPaths from 'vite-tsconfig-paths';
 import dotenv from 'dotenv';
 import path from 'path';
 
@@ -2161,11 +2327,15 @@ process.env.DB_NAME = 'myhives_db_test';
 process.env.NODE_ENV = 'test';
 
 export default defineConfig({
-  plugins: [
-    tsconfigPaths({
-      projects: ['./tsconfig.test.json'],
-    }),
-  ],
+  // plugins: [
+  //   tsconfigPaths({
+  //     projects: ['./tsconfig.test.json'],
+  //   }),
+  // ],
+  root: path.resolve(__dirname, '..'),
+  resolve: {
+    tsconfigPaths: true, // ADD THIS
+  },
   test: {
     globals: true,
     environment: 'node',
@@ -2188,14 +2358,17 @@ export default defineConfig({
 
 // filepath: vitest.config.unit.ts
 import { defineConfig } from 'vitest/config';
-import tsconfigPaths from 'vite-tsconfig-paths';
+// import tsconfigPaths from 'vite-tsconfig-paths';
 
 export default defineConfig({
-  plugins: [
-    tsconfigPaths({
-      projects: ['./tsconfig.test.json'],
-    }),
-  ],
+  // plugins: [
+  //   tsconfigPaths({
+  //     projects: ['./tsconfig.test.json'],
+  //   }),
+  // ],
+  resolve: {
+    tsconfigPaths: true, // Add this line
+  },
   test: {
     globals: true,
     environment: 'node',

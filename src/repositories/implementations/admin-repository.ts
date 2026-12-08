@@ -4,7 +4,7 @@ import { IAdminRepository } from '../interfaces/i-admin-repository.js';
 import { Users } from '../../database/models-ts/users.js';
 import { Roles } from '../../database/models-ts/roles.js';
 import { UserRoles } from '../../database/models-ts/user-roles.js';
-import { RoleCreateDTO, RoleRetrievedDTO, AdminUserRetrievedDTO, UserRoleLinkDTO, UserRoleRetrievedDTO } from '../../services/dto/admin-role-service.dto.js';
+import { RoleCreateDTO, RoleRetrievedDTO, AdminUserRetrievedDTO, UserRoleLinkDTO, UserRoleRetrievedDTO, UserRetrievedDTO } from '../../services/dto/admin-role-service.dto.js';
 
 export class AdminRepository implements IAdminRepository {
   // private readonly db: Sequelize;
@@ -40,19 +40,21 @@ export class AdminRepository implements IAdminRepository {
 
     return users.map((user) => {
       // Use any here to handle the mismatch between model attributes and included associations
-      const userData = user.get({ plain: true }) as any;
+      const userData = user.get({ plain: true }) as UserRetrievedDTO & { roles_association?: RoleRetrievedDTO[] }; // as any;
 
       return {
         user_id: userData.user_id!,
         username: userData.username,
         email: userData.email,
         created_at: userData.created_at!,
+        is_active: userData.is_active!,
         // Map the included Roles models to RoleRetrievedDTO
         roles: (userData.roles_association || []).map(
-          (role: any): RoleRetrievedDTO => ({
+          (role: RoleRetrievedDTO): RoleRetrievedDTO => ({
             role_id: role.role_id,
             role_name: role.role_name,
             description: role.description,
+            is_active: role.is_active,
           })
         ),
       };
@@ -72,17 +74,19 @@ export class AdminRepository implements IAdminRepository {
 
     if (!user) return null;
 
-    const userData = user.get({ plain: true }) as any;
+    const userData = user.get({ plain: true }) as UserRetrievedDTO & { roles_association?: RoleRetrievedDTO[] };
 
     return {
       user_id: userData.user_id,
       username: userData.username,
       email: userData.email,
       created_at: userData.created_at,
-      roles: (userData.roles_association || []).map((role: any) => ({
+      is_active: userData.is_active,
+      roles: (userData.roles_association || []).map((role: RoleRetrievedDTO) => ({
         role_id: role.role_id,
         role_name: role.role_name,
         description: role.description,
+        is_active: role.is_active,
       })),
     };
   }
@@ -110,5 +114,18 @@ export class AdminRepository implements IAdminRepository {
     });
 
     return deletedCount > 0;
+  }
+
+  public async getUsersByRoleId(roleId: number): Promise<Users[]> {
+    return await Users.findAll({
+      include: [
+        {
+          model: Roles,
+          as: 'roles_association',
+          where: { role_id: roleId }, // Filters users who have this specific role
+          through: { attributes: [] }, // Excludes junction table fields from result if not needed
+        },
+      ],
+    });
   }
 }

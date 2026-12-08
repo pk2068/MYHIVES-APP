@@ -17,4 +17,13 @@ export const connectRedis = async () => {
   }
 };
 
+export const disconnectRedis = async () => {
+  try {
+    await redisClient.quit();
+    console.log('✅ Redis disconnected successfully');
+  } catch (err) {
+    console.error('❌ Redis disconnection failed:', err);
+  }
+};
+
 export default redisClient;

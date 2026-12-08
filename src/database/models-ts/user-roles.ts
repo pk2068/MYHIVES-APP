@@ -1,6 +1,13 @@
-import { Model, Table, Column, DataType, ForeignKey, Sequelize } from 'sequelize-typescript';
+import { Model, Table, Column, DataType, ForeignKey, PrimaryKey, Sequelize } from 'sequelize-typescript';
 import { Users } from './users.js';
 import { Roles } from './roles.js';
+
+export interface UserRolesAttributes {
+  user_id: string;
+  role_id: number;
+  created_at?: Date;
+  updated_at?: Date;
+}
 
 @Table({
   tableName: 'user_roles',
@@ -9,32 +16,34 @@ import { Roles } from './roles.js';
   createdAt: 'created_at',
   updatedAt: 'updated_at',
 })
-export class UserRoles extends Model {
+export class UserRoles extends Model<UserRolesAttributes, UserRolesAttributes> implements UserRolesAttributes {
+  @PrimaryKey
   @ForeignKey(() => Users)
   @Column({
     type: DataType.UUID,
     allowNull: false,
   })
-  user_id!: string;
+  declare user_id: string;
 
+  @PrimaryKey
   @ForeignKey(() => Roles)
   @Column({
     type: DataType.INTEGER,
     allowNull: false,
   })
-  role_id!: number;
+  declare role_id: number;
 
   @Column({
     allowNull: true,
     type: DataType.DATE,
     defaultValue: Sequelize.literal('CURRENT_TIMESTAMP'),
   })
-  created_at?: Date;
+  declare created_at?: Date;
 
   @Column({
     allowNull: true,
     type: DataType.DATE,
     defaultValue: Sequelize.literal('CURRENT_TIMESTAMP'),
   })
-  updated_at?: Date;
+  declare updated_at?: Date;
 }

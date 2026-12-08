@@ -11,7 +11,7 @@ export interface LocationControllerCreateInputDTO {
 }
 
 // Incoming DTO for updating an existing location (all fields optional)
-export type LocationControllerUpdateInputDTO = Partial<LocationControllerCreateInputDTO>;
+export type LocationControllerUpdateInputDTO = Partial<LocationControllerCreateInputDTO & { is_active?: boolean }>;
 
 // Outgoing DTO for a single location response
 export interface LocationControllerOutputDTO {

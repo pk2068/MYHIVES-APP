@@ -5,14 +5,18 @@ import { fileURLToPath } from 'url';
 // Get the current file's path
 const __filename = fileURLToPath(import.meta.url);
 
-// console.log('Current file path:', __filename);
-// console.log(import.meta.url);
+console.log('Current file path:', __filename);
+console.log(import.meta.url);
 
 // Get the current directory's path
 const __configDirname = path.dirname(__filename);
+console.log('Current directory path:', __configDirname);
+
+const envFile = process.env.NODE_ENV === 'test' ? '../../.env.test' : '../../.env';
+console.log('Using environment file:', envFile);
 
 // Load environment variables from .env file
-const dotEnvConfigObject = dotenv.config({ path: path.resolve(__configDirname, '../../.env') });
+const dotEnvConfigObject = dotenv.config({ path: path.resolve(__configDirname, envFile), override: true });
 // console.log('dotenv config object:', dotEnvConfigObject);
 // console.log('#############################-');
 // Define the IConfig interface

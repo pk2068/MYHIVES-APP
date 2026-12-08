@@ -1,6 +1,7 @@
 // filepath: src/services/admin-service.ts
+import { Users } from '#database/models-ts/index.js';
 import { IAdminRepository } from '../repositories/interfaces/i-admin-repository.js';
-import { RoleCreateDTO, RoleRetrievedDTO, AdminUserRetrievedDTO, UserRoleLinkDTO, UserRoleRetrievedDTO } from './dto/admin-role-service.dto.js';
+import { RoleCreateDTO, RoleRetrievedDTO, AdminUserRetrievedDTO, UserRoleLinkDTO, UserRoleRetrievedDTO, UserRetrievedDTO } from './dto/admin-role-service.dto.js';
 
 export class AdminService {
   private readonly _adminRepository: IAdminRepository;
@@ -52,7 +53,8 @@ export class AdminService {
    */
   public async assignRoleToUser(assignmentData: UserRoleLinkDTO): Promise<UserRoleRetrievedDTO> {
     // Business logic: check if user exists or if role exists before assigning
-    return await this._adminRepository.assignRoleToUser(assignmentData);
+    const data: UserRoleRetrievedDTO = await this._adminRepository.assignRoleToUser(assignmentData);
+    return data;
   }
 
   /**
@@ -60,5 +62,25 @@ export class AdminService {
    */
   public async removeRoleFromUser(userId: string, roleId: string): Promise<boolean> {
     return await this._adminRepository.removeUserRole(userId, roleId);
+  }
+
+  /**
+   * Retrieves all users that have a specific role assigned.
+   * @param roleId - The ID of the role to filter users by.
+   * @returns A list of users that have the specified role.
+   */
+  public async getUsersByRoleId(roleId: number): Promise<UserRetrievedDTO[]> {
+    const users = await this._adminRepository.getUsersByRoleId(roleId);
+
+    //const user : Users = {}
+
+    // Map database entities to DTOs or plain objects if necessary
+    const _users: UserRetrievedDTO[] = users.map((user) => {
+      const plainUser = user.get({ plain: true });
+      const { password_hash, ...userDTO } = plainUser;
+      return userDTO;
+    });
+
+    return _users;
   }
 }

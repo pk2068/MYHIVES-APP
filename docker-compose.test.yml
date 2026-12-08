@@ -2,6 +2,7 @@ services:
   cache-test:
     image: redis:alpine
     container_name: myhives-redis-test
+    restart: always
     ports:
       - '6380:6379'
 

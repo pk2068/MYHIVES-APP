@@ -6,6 +6,7 @@ export interface IRoleAttributes {
   role_id?: number;
   role_name: string;
   description?: string;
+  is_active?: boolean;
 }
 
 @Table({
@@ -33,6 +34,13 @@ export class Roles extends Model<IRoleAttributes, IRoleAttributes> implements IR
     allowNull: true,
   })
   declare description?: string;
+
+  @Column({
+    type: DataType.BOOLEAN,
+    allowNull: false,
+    defaultValue: true,
+  })
+  declare is_active: boolean;
 
   //@BelongsToMany(() => Users, () => UserRoles)
   declare users?: Users[];

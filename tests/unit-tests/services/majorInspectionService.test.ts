@@ -1,7 +1,7 @@
-import { MajorInspectionService } from '../../../src/services/major-inspection-service.ts'; // Adjust path as needed
-import { MockMajorInspectionRepository } from '../mocks/MockMajorInspectionRepository.ts';
-import { IMajorInspectionRepository } from '../../../src/repositories/interfaces/i-major-inspection-repository.ts';
-import { MajorInspectionServiceCreateDTO, MajorInspectionServiceRetrievedDTO, MajorInspectionServiceUpdateDTO } from '../../../src/services/dto/major-inspection-service.dto.ts';
+import { MajorInspectionService } from '../../../src/services/major-inspection-service.js'; // Adjust path as needed
+import { MockMajorInspectionRepository } from '../mocks/MockMajorInspectionRepository.js';
+import { IMajorInspectionRepository } from '../../../src/repositories/interfaces/i-major-inspection-repository.js';
+import { MajorInspectionServiceCreateDTO, MajorInspectionServiceRetrievedDTO, MajorInspectionServiceUpdateDTO } from '../../../src/services/dto/major-inspection-service.dto.js';
 import { beforeEach, describe, it, expect, vi, MockedFunction } from 'vitest';
 
 // --- MOCK DATA ---

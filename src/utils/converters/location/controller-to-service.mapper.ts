@@ -1,5 +1,5 @@
-import { LocationControllerCreateInputDTO, LocationControllerUpdateInputDTO } from '../../../controllers/dto/location-controller.dto.js'; //'../../../src/controlcontroller/location-controller-create-input.dto';
-import { LocationServiceCreateDTO, LocationServiceUpdateDTO } from '../../../services/dto/location-service.dto.js';
+import { LocationControllerCreateInputDTO, LocationControllerUpdateInputDTO } from '#controllers/dto/location-controller.dto.js'; //'../../../src/controlcontroller/location-controller-create-input.dto';
+import { LocationServiceCreateDTO, LocationServiceUpdateDTO } from '#services/dto/location-service.dto.js';
 
 export class LocationControllerToServiceMapper {
   // Helper to parse numbers safely
@@ -18,6 +18,7 @@ export class LocationControllerToServiceMapper {
       longitude: controllerDTO.longitude?.toString(),
       country: controllerDTO.country,
       notes: controllerDTO.notes,
+      is_active: true, // Default to active when creating a new location
     };
   }
 
@@ -29,6 +30,7 @@ export class LocationControllerToServiceMapper {
       longitude: controllerDTO.longitude?.toString(),
       country: controllerDTO.country,
       notes: controllerDTO.notes,
+      is_active: controllerDTO.is_active,
     };
   }
 }

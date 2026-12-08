@@ -7,6 +7,7 @@ import { UserRoles } from '../../database/models-ts/user-roles.js';
 // Derive Role DTOs directly from the Roles model class
 export type RoleRetrievedDTO = Attributes<Roles>;
 export type RoleCreateDTO = Omit<RoleRetrievedDTO, 'role_id'>;
+export type UserRetrievedDTO = Omit<IUsersAttributes, 'password_hash'>;
 
 // --- User Management Domain  ---
 export interface AdminUserRetrievedDTO extends Omit<IUsersAttributes, 'password_hash' | 'roles'> {

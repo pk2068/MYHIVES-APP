@@ -41,6 +41,7 @@ export const setupDummyData = async () => {
     address: 'Sladki Vrh 1',
     latitude: '46.69',
     longitude: '15.73',
+    is_active: true,
   });
 
   const homeLocation2 = await Locations.create({
@@ -49,6 +50,7 @@ export const setupDummyData = async () => {
     address: 'Ljubljanska ulica 5',
     latitude: '46.70',
     longitude: '15.74',
+    is_active: true,
   });
 
   //   console.log('Created locations:', homeLocation1.toJSON(), homeLocation2.toJSON());

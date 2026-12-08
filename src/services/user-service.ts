@@ -48,6 +48,7 @@ export class UserService {
       username: profile.displayName,
       google_id: _googleId,
       password_hash: '', // Google users might not have a local password initially
+      is_active: true,
     });
   }
 
@@ -89,5 +90,20 @@ export class UserService {
     }
 
     return updatedUsers[0]; // decide for later if you want to return array or single object
+  }
+
+  async registerUser(dto: UserCreationDTO): Promise<UserRetrievedDTO> {
+    // 1. Check if user already exists
+    const existingUser = await this._userRepository.readByEmail(dto.email);
+    if (existingUser) {
+      throw new Error('User with this email already exists.');
+    }
+
+    // 2. Hash password
+
+    // 3. Create user + default role inside repository
+    const newUser = await this._userRepository.createWithDefaultRole(dto, 'user'); // Assuming 'user' is the default role name
+
+    return newUser;
   }
 }

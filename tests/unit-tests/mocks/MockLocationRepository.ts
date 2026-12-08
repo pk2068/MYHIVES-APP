@@ -1,6 +1,6 @@
 import { vi, MockedFunction } from 'vitest';
-import { ILocationRepository } from '../../../src/repositories/interfaces/i-location-repository.ts';
-import { LocationServiceCreateDTO, LocationServiceUpdateDTO, LocationServiceRetrievedDTO } from '../../../src/services/dto/location-service.dto.ts';
+import { ILocationRepository } from '../../../src/repositories/interfaces/i-location-repository.js';
+import { LocationServiceCreateDTO, LocationServiceUpdateDTO, LocationServiceRetrievedDTO } from '../../../src/services/dto/location-service.dto.js';
 // --- Interfaces for Location DTOs (Mimicking the service DTOs) ---
 
 // export interface LocationServiceRetrievedDTO {

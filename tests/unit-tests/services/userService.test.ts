@@ -1,7 +1,7 @@
-import { UserService } from '../../../src/services/user-service.ts';
-import { MockUserRepository } from '../mocks/MockUserRepository.ts'; // Assuming you put the mock in a /mocks folder
-import { IUserRepository } from '../../../src/repositories/interfaces/i-user-repository.ts';
-import { UserCreationDTO, UserUpdateDTO, UserRetrievedDTO } from '../../../src/services/dto/user-service.dto.ts';
+import { UserService } from '../../../src/services/user-service.js';
+import { MockUserRepository } from '../mocks/MockUserRepository.js'; // Assuming you put the mock in a /mocks folder
+import { IUserRepository } from '../../../src/repositories/interfaces/i-user-repository.js';
+import { UserCreationDTO, UserUpdateDTO, UserRetrievedDTO } from '../../../src/services/dto/user-service.dto.js';
 import httpStatus from 'http-status';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 
@@ -92,6 +92,7 @@ describe('UserService testing', () => {
         email: 'google@test.com',
         created_at: new Date(),
         roles: [], // Usually roles are empty or default for new OAuth users
+        is_active: true,
       };
       mockUserRepository.readByGoogleId.mockResolvedValueOnce(mockUser);
 
@@ -121,7 +122,9 @@ describe('UserService testing', () => {
       username: 'NewGuy',
       email: newUserEmail,
       password_hash: 'newHashedPass',
+      is_active: true,
     };
+
     const createdUser: UserRetrievedDTO = {
       ...mockUser,
       ...newUser,
@@ -172,6 +175,7 @@ describe('UserService testing', () => {
         email: email,
         created_at: new Date(),
         roles: ['admin', 'user'],
+        is_active: true,
       };
       mockUserRepository.findUserWithRoles.mockResolvedValueOnce(mockUserWithRoles);
 

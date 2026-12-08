@@ -1,12 +1,15 @@
 import { defineConfig } from 'vitest/config';
-import tsconfigPaths from 'vite-tsconfig-paths';
+// import tsconfigPaths from 'vite-tsconfig-paths';
 
 export default defineConfig({
-  plugins: [
-    tsconfigPaths({
-      projects: ['./tsconfig.test.json'],
-    }),
-  ],
+  // plugins: [
+  //   tsconfigPaths({
+  //     projects: ['./tsconfig.test.json'],
+  //   }),
+  // ],
+  resolve: {
+    tsconfigPaths: true, // Add this line
+  },
   test: {
     globals: true,
     environment: 'node',

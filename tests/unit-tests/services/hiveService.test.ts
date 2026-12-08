@@ -1,7 +1,7 @@
-import { HiveService } from '../../../src/services/hive-service.ts';
-import { MockHiveRepository } from '../mocks/MockHiveRepository.ts'; // Assuming this is the path
-import { IHiveRepository } from '../../../src/repositories/interfaces/i-hive-repository.ts';
-import { HiveServiceCreateDTO, HiveServiceRetrievedDTO, HiveServiceUpdateDTO } from '../../../src/services/dto/hive-service.dto.ts'; // Assuming you have DTOs for the service
+import { HiveService } from '../../../src/services/hive-service.js';
+import { MockHiveRepository } from '../mocks/MockHiveRepository.js'; // Assuming this is the path
+import { IHiveRepository } from '../../../src/repositories/interfaces/i-hive-repository.js';
+import { HiveServiceCreateDTO, HiveServiceRetrievedDTO, HiveServiceUpdateDTO } from '../../../src/services/dto/hive-service.dto.js'; // Assuming you have DTOs for the service
 import httpStatus from 'http-status';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 
@@ -21,8 +21,6 @@ const MOCK_HIVE: HiveServiceRetrievedDTO = {
   location_id: MOCK_LOCATION_ID,
   hive_name: 'Hive 1A',
   description: 'First Langstroth hive at test location',
-  supers_count: 2,
-  brood_frames_count: 10,
   created_at: new Date('2025-10-27T10:00:00.000Z'),
   updated_at: new Date('2025-10-27T10:00:00.000Z'),
 };
@@ -32,8 +30,6 @@ const MOCK_HIVE2: HiveServiceRetrievedDTO = {
   location_id: MOCK_LOCATION_ID,
   hive_name: `Hive 2A`,
   description: 'First Langstroth hive at test location',
-  supers_count: 5,
-  brood_frames_count: 8,
   created_at: new Date('2025-10-27T10:00:00.000Z'),
   updated_at: new Date('2025-10-27T10:00:00.000Z'),
 };
