@@ -13,9 +13,26 @@ export class HiveInspectionController {
     this._hiveInspectionService = hiveInspectionService;
   }
 
+  /**
+   * Express 5 types route parameters as string | string[].
+   * Our routes define one parameter per name, so reject unexpected arrays
+   * instead of using an unsafe type assertion.
+   */
+  private getSingleRouteParam(req: CustomRequest, name: string): string {
+    const value = req.params[name];
+
+    if (typeof value !== 'string') {
+      const error = new Error(`Invalid route parameter: ${name}`) as CustomError;
+      error.statusCode = httpStatus.BAD_REQUEST;
+      throw error;
+    }
+
+    return value;
+  }
+
   public createHiveInspection = async (req: CustomRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { majorInspectionId } = req.params;
+      const majorInspectionId = this.getSingleRouteParam(req, 'majorInspectionId');
       const hiveData: HiveInspectionServiceCreateDTO = { ...req.body, major_inspection_id: majorInspectionId };
       const newHiveInspection = await this._hiveInspectionService.createHiveInspection(hiveData);
       res.status(httpStatus.CREATED).json(newHiveInspection);
@@ -32,7 +49,8 @@ export class HiveInspectionController {
 
   public getHiveInspectionsByMajorInspectionId = async (req: CustomRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { locationId, majorInspectionId } = req.params;
+      const locationId = this.getSingleRouteParam(req, 'locationId');
+      const majorInspectionId = this.getSingleRouteParam(req, 'majorInspectionId');
       const userId = req.currentUser!.id;
       const inspections = await this._hiveInspectionService.getHiveInspectionsByMajorInspectionId(majorInspectionId, locationId, userId);
       if (!inspections) {
@@ -47,7 +65,7 @@ export class HiveInspectionController {
 
   public getHiveInspectionById = async (req: CustomRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { hiveInspectionId } = req.params;
+      const hiveInspectionId = this.getSingleRouteParam(req, 'hiveInspectionId');
       const hiveInspection = await this._hiveInspectionService.getHiveInspectionById(hiveInspectionId);
       if (!hiveInspection) {
         const error = new Error('Hive inspection not found.') as CustomError;
@@ -62,7 +80,7 @@ export class HiveInspectionController {
 
   public updateHiveInspection = async (req: CustomRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { hiveInspectionId } = req.params;
+      const hiveInspectionId = this.getSingleRouteParam(req, 'hiveInspectionId');
       const updated = await this._hiveInspectionService.updateHiveInspection(hiveInspectionId, req.body as HiveInspectionServiceUpdateDTO);
       if (!updated) {
         const error = new Error('Hive inspection not found or could not be updated.') as CustomError;
@@ -77,9 +95,12 @@ export class HiveInspectionController {
 
   public deleteHiveInspection = async (req: CustomRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { locationId, majorInspectionId, hiveInspectionId } = req.params;
+      const locationId = this.getSingleRouteParam(req, 'locationId');
+      const majorInspectionId = this.getSingleRouteParam(req, 'majorInspectionId');
+      const hiveInspectionId = this.getSingleRouteParam(req, 'hiveInspectionId');
       const userId = req.currentUser!.id;
-      const hiveId = req.query.hiveId as string | undefined;
+      const hiveIdValue = req.query.hiveId;
+      const hiveId = typeof hiveIdValue === 'string' ? hiveIdValue : undefined;
       const deleted = await this._hiveInspectionService.deleteHiveInspection(hiveInspectionId, majorInspectionId, locationId, userId, hiveId);
       if (!deleted) {
         const error = new Error('Hive inspection not found or could not be deleted.') as CustomError;
@@ -98,8 +119,12 @@ export class HiveInspectionController {
    */
   public getHiveInspectionHistory = async (req: CustomRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { locationId, hive_id: hiveId } = req.params;
-      const { startDate, endDate } = req.query as { startDate?: string; endDate?: string };
+      const locationId = this.getSingleRouteParam(req, 'locationId');
+      const hiveId = this.getSingleRouteParam(req, 'hive_id');
+      const startDateValue = req.query.startDate;
+      const endDateValue = req.query.endDate;
+      const startDate = typeof startDateValue === 'string' ? startDateValue : undefined;
+      const endDate = typeof endDateValue === 'string' ? endDateValue : undefined;
       const userId = req.currentUser!.id;
 
       const history: HiveInspectionServiceRetrievedDTO[] | null =
