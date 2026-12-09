@@ -74,7 +74,8 @@ export class HiveInspectionRepository implements IHiveInspectionRepository {
     // Include every possible time suffix on the final calendar day when the DB contains ISO timestamps.
     if (endDate) inspectionDate[Op.lte] = `${endDate}T23:59:59.999Z`;
 
-    const majorInspectionWhere = Object.keys(inspectionDate).length > 0 ? { inspection_date: inspectionDate } : undefined;
+    // Op.gte / Op.lte are symbol keys, so Object.keys() would miss them.
+    const majorInspectionWhere = startDate || endDate ? { inspection_date: inspectionDate } : undefined;
     const inspections = await Hive_inspections.findAll({
       where: { hive_id: hiveId },
       include: [{
