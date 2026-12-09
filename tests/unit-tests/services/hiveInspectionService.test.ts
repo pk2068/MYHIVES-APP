@@ -122,6 +122,44 @@ describe('HiveInspectionService Unit Tests', () => {
     });
   });
 
+
+  // ------------------------------------------------------------------
+  // getHiveInspectionHistory
+  // ------------------------------------------------------------------
+  describe('getHiveInspectionHistory', () => {
+    it('checks hive ownership before retrieving the full history', async () => {
+      const result = await service.getHiveInspectionHistory(mockHiveId, mockLocationId, mockUserId);
+
+      expect(mockRepository.findHiveByLocationAndUser).toHaveBeenCalledWith(mockHiveId, mockLocationId, mockUserId);
+      expect(mockRepository.findAllByHiveId).toHaveBeenCalledWith(mockHiveId, undefined, undefined);
+      expect(result).toEqual([mockRetrieved]);
+    });
+
+    it('returns null and does not query inspections when the hive is not owned by the user/location', async () => {
+      mockRepository.findHiveByLocationAndUser.mockResolvedValue(false);
+
+      const result = await service.getHiveInspectionHistory(mockHiveId, mockLocationId, mockUserId);
+
+      expect(result).toBeNull();
+      expect(mockRepository.findAllByHiveId).not.toHaveBeenCalled();
+    });
+
+    it('passes optional inclusive date boundaries to the repository', async () => {
+      await service.getHiveInspectionHistory(mockHiveId, mockLocationId, mockUserId, '2023-01-01', '2023-12-31');
+
+      expect(mockRepository.findAllByHiveId).toHaveBeenCalledWith(mockHiveId, '2023-01-01', '2023-12-31');
+    });
+
+    it('returns an empty history for an owned hive when no inspections exist', async () => {
+      mockRepository.findAllByHiveId.mockResolvedValue([]);
+
+      const result = await service.getHiveInspectionHistory(mockHiveId, mockLocationId, mockUserId);
+
+      expect(result).toEqual([]);
+      expect(mockRepository.findHiveByLocationAndUser).toHaveBeenCalledWith(mockHiveId, mockLocationId, mockUserId);
+    });
+  });
+
   // ------------------------------------------------------------------
   // updateHiveInspection
   // ------------------------------------------------------------------
