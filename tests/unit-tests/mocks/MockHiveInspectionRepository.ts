@@ -115,7 +115,7 @@ export class MockHiveInspectionRepository implements IHiveInspectionRepository {
   // ======================================================================
   // IHiveInspectionHiveHistoryQueries Methods
   // ======================================================================
-  findAllByHiveId: MockedFunction<(hiveId: string) => Promise<HiveInspectionServiceRetrievedDTO[]>> = vi.fn();
+  findAllByHiveId: MockedFunction<(hiveId: string, startDate?: string, endDate?: string) => Promise<HiveInspectionServiceRetrievedDTO[]>> = vi.fn();
 
   findAllByHiveIdAndDateRange: MockedFunction<(hiveId: string, startDate: Date, endDate: Date) => Promise<HiveInspectionServiceRetrievedDTO[]>> = vi.fn();
 
@@ -127,6 +127,8 @@ export class MockHiveInspectionRepository implements IHiveInspectionRepository {
   // ======================================================================
   // IHiveInspectionSecurityQueries Methods
   // ======================================================================
+  findHiveByLocationAndUser: MockedFunction<(hiveId: string, locationId: string, userId: string) => Promise<boolean>> = vi.fn();
+
   findHiveInspectionByMajorInspectionLocationAndUser: MockedFunction<
     (hiveInspectionId: string, majorInspectionId: string, locationId: string, userId: string) => Promise<HiveInspectionServiceRetrievedDTO | null>
   > = vi.fn();
@@ -180,6 +182,7 @@ export class MockHiveInspectionRepository implements IHiveInspectionRepository {
     // ======================================================================
     // Default IHiveInspectionSecurityQueries implementations
     // ======================================================================
+    mockRepo.findHiveByLocationAndUser.mockResolvedValue(true);
     mockRepo.findHiveInspectionByMajorInspectionLocationAndUser.mockResolvedValue(this.mockHiveInspectionRetrieved);
     mockRepo.findHiveInspectionByHiveLocationAndUser.mockResolvedValue(this.mockHiveInspectionRetrieved);
 
