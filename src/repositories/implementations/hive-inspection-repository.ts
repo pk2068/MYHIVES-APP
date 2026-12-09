@@ -1,4 +1,4 @@
-import { Sequelize, Op, WhereOptions } from 'sequelize';
+import { Sequelize, Op } from 'sequelize';
 import { IHiveInspectionRepository } from '../interfaces/i-hive-inspection-repository.js';
 import { Hive_inspections } from '../../database/models-ts/hive-inspections.js';
 import { Major_inspections } from '../../database/models-ts/major-inspections.js';
@@ -71,7 +71,8 @@ export class HiveInspectionRepository implements IHiveInspectionRepository {
   async findAllByHiveId(hiveId: string, startDate?: string, endDate?: string): Promise<HiveInspectionServiceRetrievedDTO[]> {
     const inspectionDate: Record<symbol, string> = {};
     if (startDate) inspectionDate[Op.gte] = startDate;
-    if (endDate) inspectionDate[Op.lte] = endDate;
+    // Include every possible time suffix on the final calendar day when the DB contains ISO timestamps.
+    if (endDate) inspectionDate[Op.lte] = `${endDate}T23:59:59.999Z`;
 
     const majorInspectionWhere = Object.keys(inspectionDate).length > 0 ? { inspection_date: inspectionDate } : undefined;
     const inspections = await Hive_inspections.findAll({
