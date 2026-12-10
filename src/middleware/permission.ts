@@ -36,7 +36,14 @@ export const authorizeRole = (allowedRoles: string[]) => {
       const userRoles = getCurrentUserRoles(req);
       const hasPermission = allowedRoles.some((role) => userRoles.includes(role));
 
-      if (!hasPermission) {
+      // A vet account is read-only even if it has also been assigned the user role.
+      // Admin remains the explicit write-capable override.
+      const isUserOrAdminWriteRoute =
+        allowedRoles.includes('user') && allowedRoles.includes('admin') && !allowedRoles.includes('vet');
+      const vetWriteBlocked =
+        isUserOrAdminWriteRoute && userRoles.includes('vet') && !userRoles.includes('admin');
+
+      if (!hasPermission || vetWriteBlocked) {
         const error = new Error('Forbidden: Insufficient permissions to access this resource.') as CustomError;
         error.statusCode = httpStatus.FORBIDDEN;
         throw error;
