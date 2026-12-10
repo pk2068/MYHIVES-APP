@@ -22,10 +22,10 @@ export class HiveRepository implements IHiveRepository {
     return newHive.toJSON() as HiveServiceRetrievedDTO;
   }
 
-  async update(id: string, hiveData: HiveServiceUpdateDTO): Promise<[number, HiveServiceRetrievedDTO[]]> {
+  async update(id: string, hiveData: HiveServiceUpdateDTO, locationId?: string): Promise<[number, HiveServiceRetrievedDTO[]]> {
     return this.db.transaction(async (t) => {
       const [updatedCount, [updatedHive]] = await Hives.update(hiveData, {
-        where: { hive_id: id },
+        where: locationId ? { hive_id: id, location_id: locationId } : { hive_id: id },
         returning: true,
       });
       return [updatedCount, updatedCount > 0 ? [updatedHive as HiveServiceRetrievedDTO] : []];
