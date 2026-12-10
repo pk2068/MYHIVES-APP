@@ -38,6 +38,7 @@ export interface IHiveInspectionHiveHistoryQueries {
  */
 export interface IHiveInspectionSecurityQueries {
   findHiveByLocationAndUser(hiveId: string, locationId: string, userId: string): Promise<boolean>;
+  findHiveByLocation(hiveId: string, locationId: string): Promise<boolean>;
   findHiveInspectionByMajorInspectionLocationAndUser(
     hiveInspectionId: string,
     majorInspectionId: string,
