@@ -96,7 +96,8 @@ export class LocationController {
         'Location retrieved successfully!',
         true
       );
-      const isSpectator = getCurrentUserRoles(req).includes('spectator');
+      const roles = getCurrentUserRoles(req);
+      const isSpectator = roles.includes('spectator') && !roles.some((role) => ['user', 'admin', 'vet'].includes(role));
       const responseData: LocationControllerOutputDTO = isSpectator
         ? {
             ...mapped,
