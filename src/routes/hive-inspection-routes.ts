@@ -114,7 +114,7 @@ hiveInspectionRouter.put(
 
 hiveInspectionRouter.delete(
   '/:hiveInspectionId',
-  authorizeRole(['admin']),
+  authorizeRole(['user', 'admin']),
   validate({ params: specificHiveInspectionParamsSchema }),
   hiveInspectionOwnershipMiddleware,
   hiveInspectionController.deleteHiveInspection
