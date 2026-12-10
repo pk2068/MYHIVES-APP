@@ -33,9 +33,20 @@ export class HiveInspectionController {
 
   public createHiveInspection = async (req: CustomRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
+      const locationId = this.getSingleRouteParam(req, 'locationId');
       const majorInspectionId = this.getSingleRouteParam(req, 'majorInspectionId');
       const hiveData: HiveInspectionServiceCreateDTO = { ...req.body, major_inspection_id: majorInspectionId };
-      const newHiveInspection = await this._hiveInspectionService.createHiveInspection(hiveData);
+      const newHiveInspection = await this._hiveInspectionService.createHiveInspection(
+        hiveData,
+        locationId,
+        req.currentUser!.id,
+        getCurrentUserRoles(req).includes('admin')
+      );
+      if (!newHiveInspection) {
+        const error = new Error('Hive or major inspection not found in the requested location.') as CustomError;
+        error.statusCode = httpStatus.NOT_FOUND;
+        throw error;
+      }
       res.status(httpStatus.CREATED).json(newHiveInspection);
     } catch (error) {
       if (error instanceof UniqueConstraintError) {
