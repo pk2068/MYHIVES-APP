@@ -43,15 +43,21 @@ export class MajorInspectionService {
     return affectedRows[0];
   }
 
-  public async deleteMajorInspection(locationId: string, majorInspectionId: string, userId: string): Promise<boolean> {
-    const isOwner: boolean = await this.checkMajorInspectionOwnership(majorInspectionId, locationId, userId);
-
-    if (!isOwner) {
-      return false;
+  public async deleteMajorInspection(
+    locationId: string,
+    majorInspectionId: string,
+    userId: string,
+    canManageAll = false
+  ): Promise<boolean> {
+    if (canManageAll) {
+      const existing = await this.getMajorInspectionById(majorInspectionId, locationId);
+      if (!existing) return false;
+    } else {
+      const isOwner = await this.checkMajorInspectionOwnership(majorInspectionId, locationId, userId);
+      if (!isOwner) return false;
     }
 
-    const deletedRows = await await this._majorInspectionRepository.delete(majorInspectionId, locationId);
-
+    const deletedRows = await this._majorInspectionRepository.delete(majorInspectionId, locationId);
     return deletedRows > 0;
   }
 
