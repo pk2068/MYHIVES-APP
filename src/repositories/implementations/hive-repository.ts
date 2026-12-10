@@ -27,6 +27,7 @@ export class HiveRepository implements IHiveRepository {
       const [updatedCount, [updatedHive]] = await Hives.update(hiveData, {
         where: locationId ? { hive_id: id, location_id: locationId } : { hive_id: id },
         returning: true,
+        transaction: t,
       });
       return [updatedCount, updatedCount > 0 ? [updatedHive as HiveServiceRetrievedDTO] : []];
     });
