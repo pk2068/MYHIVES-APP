@@ -1,8 +1,7 @@
 // src/routes/locationRoutes.ts
 
-import { Router, Request, Response, NextFunction } from 'express';
+import { Router } from 'express';
 import Joi from 'joi';
-//import { LocationService } from '../services/locationService.js';
 import { isAuthenticated } from '#middleware/auth.js';
 import { authorizeRole } from '#middleware/permission.js';
 import { checkLocationOwnership } from '#middleware/ownership.js';
@@ -12,22 +11,16 @@ import { LocationService } from '#services/location-service.js';
 import { LocationRepository } from '#repositories/implementations/location-repository.js';
 import { sequelizeInstance as database } from '#database/connect.js';
 import { LocationControllerUpdateInputDTO, LocationControllerCreateInputDTO } from '#controllers/dto/location-controller.dto.js';
-//import { createLocation, getLocations, getLocationById, updateLocation, deleteLocation, getMapData } from '../controllers/location-controller.js'; // <-- Import the controller functions
-
-//import { locationsAttributes } from '../database/models-ts/locations.js';
 
 import majorInspectionRouter from './major-inspection-routes.js';
 import hiveRouter from './hive-routes.js';
 
 const locationRouter = Router();
 
-// --- DI SETUP ---
-const locationRepository = new LocationRepository(database); // Concrete implementation
-const locationService = new LocationService(locationRepository); // Inject Repository into Service
-const locationController = new LocationController(locationService); // Inject Service into Controller
-// --- END DI SETUP ---
+const locationRepository = new LocationRepository(database);
+const locationService = new LocationService(locationRepository);
+const locationController = new LocationController(locationService);
 
-// --- Joi Schemas for Location ---
 const createLocationSchema = Joi.object<LocationControllerCreateInputDTO>({
   name: Joi.string().trim().min(3).max(100).required(),
   address: Joi.string().trim().min(5).max(255).required(),
@@ -47,63 +40,76 @@ const updateLocationSchema = Joi.object<LocationControllerUpdateInputDTO>({
 });
 
 const locationIdParamSchema = Joi.object({
-  locationId: Joi.string()
-    .guid({ version: ['uuidv4'] })
-    .required(), // Validate as UUID
+  locationId: Joi.string().guid({ version: ['uuidv4'] }).required(),
 });
 
 const ownershipLocationMiddleware = checkLocationOwnership(locationService);
 
-// Mount nested major inspection routes
-locationRouter.use('/:locationId/major-inspections', isAuthenticated, ownershipLocationMiddleware, majorInspectionRouter);
-locationRouter.use('/:locationId/hives', isAuthenticated, ownershipLocationMiddleware, hiveRouter);
+// Only beekeeper users and privileged staff may enter nested hive/inspection APIs.
+// Ownership is required for regular users; admin and vet are handled by the middleware.
+locationRouter.use(
+  '/:locationId/major-inspections',
+  isAuthenticated,
+  authorizeRole(['user', 'admin', 'vet']),
+  ownershipLocationMiddleware,
+  majorInspectionRouter
+);
+locationRouter.use(
+  '/:locationId/hives',
+  isAuthenticated,
+  authorizeRole(['user', 'admin', 'vet']),
+  ownershipLocationMiddleware,
+  hiveRouter
+);
 
-// POST /api/locations - Create a new location
 locationRouter.post(
   '/',
-  isAuthenticated, // Ensure the user is authenticated
-  authorizeRole(['user', 'admin']), // Example role-based authorization
-  validate({ body: createLocationSchema }), // <--- Body validation
+  isAuthenticated,
+  authorizeRole(['user', 'admin']),
+  validate({ body: createLocationSchema }),
   locationController.createLocation
 );
 
-// GET /api/locations/map - Get map data
-locationRouter.get('/map', isAuthenticated, authorizeRole(['spectator', 'admin', 'vet']), locationController.getMapData);
+locationRouter.get(
+  '/map',
+  isAuthenticated,
+  authorizeRole(['spectator', 'admin', 'vet']),
+  locationController.getMapData
+);
 
-// GET /api/locations - Get all locations for the authenticated user
-locationRouter.get('/', isAuthenticated, authorizeRole(['spectator', 'admin', 'vet']), locationController.getAllLocations);
+locationRouter.get(
+  '/',
+  isAuthenticated,
+  authorizeRole(['spectator', 'admin', 'vet', 'user']),
+  locationController.getAllLocations
+);
 
-// GET /api/locations/:locationId - Get a specific location by ID
+// A location is readable by all authenticated roles. The controller must return
+// a role-appropriate projection; read access does not grant hive/inspection access.
 locationRouter.get(
   '/:locationId',
   isAuthenticated,
   authorizeRole(['admin', 'vet', 'user', 'spectator']),
-  validate({ params: locationIdParamSchema }), // <--- Params validation
-  ownershipLocationMiddleware,
+  validate({ params: locationIdParamSchema }),
   locationController.getLocationById
 );
 
-// PUT /api/locations/:locationId - Update a specific location by ID
 locationRouter.put(
   '/:locationId',
   isAuthenticated,
   authorizeRole(['admin', 'user']),
-  validate({ params: locationIdParamSchema, body: updateLocationSchema }), // <--- Both params and body validation
+  validate({ params: locationIdParamSchema, body: updateLocationSchema }),
   ownershipLocationMiddleware,
   locationController.updateLocation
 );
 
-// DELETE /api/locations/:locationId - Delete a specific location by ID
 locationRouter.delete(
   '/:locationId',
   isAuthenticated,
   authorizeRole(['admin']),
-  validate({ params: locationIdParamSchema }), // <--- Params validation
+  validate({ params: locationIdParamSchema }),
   ownershipLocationMiddleware,
   locationController.deleteLocation
 );
-
-// // Mount nested major inspection routes
-// locationRouter.use('/:locationId/major-inspections', majorInspectionRouter);
 
 export default locationRouter;
