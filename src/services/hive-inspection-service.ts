@@ -1,6 +1,10 @@
 import { IHiveInspectionRepository } from '#repositories/interfaces/i-hive-inspection-repository.js';
 import { MajorInspectionService } from './major-inspection-service.js';
-import { HiveInspectionServiceCreateDTO, HiveInspectionServiceRetrievedDTO, HiveInspectionServiceUpdateDTO } from './dto/hive-inspection-service.dto.js';
+import {
+  HiveInspectionServiceCreateDTO,
+  HiveInspectionServiceRetrievedDTO,
+  HiveInspectionServiceUpdateDTO,
+} from './dto/hive-inspection-service.dto.js';
 
 export class HiveInspectionService {
   private _hiveInspectionRepository: IHiveInspectionRepository;
@@ -19,67 +23,124 @@ export class HiveInspectionService {
     return this._hiveInspectionRepository.findAllByHiveId(hiveId);
   }
 
-  public async getHiveInspectionById(inspectionId: string, majorInspection?: string): Promise<HiveInspectionServiceRetrievedDTO | null> {
-    return this._hiveInspectionRepository.findById(inspectionId);
+  public async getHiveInspectionById(
+    inspectionId: string,
+    majorInspectionId?: string,
+    locationId?: string,
+    canReadAll = false
+  ): Promise<HiveInspectionServiceRetrievedDTO | null> {
+    if (!canReadAll) return this._hiveInspectionRepository.findById(inspectionId);
+    if (!majorInspectionId || !locationId) return null;
+
+    // Privileged read access still has to respect the resource hierarchy in the URL.
+    const majorInspection = await this._majorInspectionService.getMajorInspectionById(majorInspectionId, locationId);
+    if (!majorInspection) return null;
+    return this._hiveInspectionRepository.findByIdInMajorInspection(inspectionId, majorInspectionId);
   }
 
-  public async updateHiveInspection(inspectionId: string, updateData: HiveInspectionServiceUpdateDTO): Promise<HiveInspectionServiceRetrievedDTO | null> {
-    const [numberOfAffectedRows, affectedRows] = await this._hiveInspectionRepository.update(inspectionId, updateData);
-    return numberOfAffectedRows === 0 ? null : affectedRows[0];
+  public async updateHiveInspection(
+    inspectionId: string,
+    updateData: HiveInspectionServiceUpdateDTO,
+    majorInspectionId?: string
+  ): Promise<HiveInspectionServiceRetrievedDTO | null> {
+    const result = majorInspectionId
+      ? await this._hiveInspectionRepository.updateInMajorInspection(inspectionId, majorInspectionId, updateData)
+      : await this._hiveInspectionRepository.update(inspectionId, updateData);
+    return result[0] === 0 ? null : result[1][0];
   }
 
-  /**
-   * Deletes a hive inspection after verifying its ownership chain.
-   */
-  public async deleteHiveInspection(inspectionId: string, majorInspectionId: string, locationId: string, userId: string, hiveId?: string): Promise<boolean> {
-    const inspection = await this._hiveInspectionRepository.findHiveInspectionByMajorInspectionLocationAndUser(inspectionId, majorInspectionId, locationId, userId);
-    if (!inspection) return false;
-    if (hiveId && inspection.hive_id !== hiveId) return false;
+  public async deleteHiveInspection(
+    inspectionId: string,
+    majorInspectionId: string,
+    locationId: string,
+    userId: string,
+    hiveId?: string,
+    canManageAll = false
+  ): Promise<boolean> {
+    if (canManageAll) {
+      const majorInspection = await this._majorInspectionService.getMajorInspectionById(majorInspectionId, locationId);
+      if (!majorInspection) return false;
 
-    const deletedRows = await this._hiveInspectionRepository.delete(inspectionId);
-    return deletedRows > 0;
+      const inspection = await this._hiveInspectionRepository.findByIdInMajorInspection(inspectionId, majorInspectionId);
+      if (!inspection || (hiveId && inspection.hive_id !== hiveId)) return false;
+
+      return (await this._hiveInspectionRepository.deleteInMajorInspection(inspectionId, majorInspectionId)) > 0;
+    }
+
+    const inspection = await this._hiveInspectionRepository.findHiveInspectionByMajorInspectionLocationAndUser(
+      inspectionId,
+      majorInspectionId,
+      locationId,
+      userId
+    );
+    if (!inspection || (hiveId && inspection.hive_id !== hiveId)) return false;
+
+    return (await this._hiveInspectionRepository.deleteInMajorInspection(inspectionId, majorInspectionId)) > 0;
   }
 
-  public async getHiveInspectionsByMajorInspectionId(majorInspectionId: string, locationId: string, userId: string): Promise<HiveInspectionServiceRetrievedDTO[] | null> {
-    const isOwned = await this._majorInspectionService.checkMajorInspectionOwnership(majorInspectionId, locationId, userId);
-    if (!isOwned) return null;
-
+  public async getHiveInspectionsByMajorInspectionId(
+    majorInspectionId: string,
+    locationId: string,
+    userId: string,
+    canReadAll = false
+  ): Promise<HiveInspectionServiceRetrievedDTO[] | null> {
+    if (canReadAll) {
+      const majorInspection = await this._majorInspectionService.getMajorInspectionById(majorInspectionId, locationId);
+      if (!majorInspection) return null;
+    } else {
+      const isOwned = await this._majorInspectionService.checkMajorInspectionOwnership(majorInspectionId, locationId, userId);
+      if (!isOwned) return null;
+    }
     return this._hiveInspectionRepository.findAllByMajorInspectionId(majorInspectionId);
   }
 
-  /**
-   * Checks ownership through Location → MajorInspection → HiveInspection.
-   */
-  public async checkHiveInspectionOwnership(hiveInspectionId: string, majorInspectionId: string, locationId: string, userId: string): Promise<boolean> {
-    const inspection = await this._hiveInspectionRepository.findHiveInspectionByMajorInspectionLocationAndUser(hiveInspectionId, majorInspectionId, locationId, userId);
+  public async checkHiveInspectionOwnership(
+    hiveInspectionId: string,
+    majorInspectionId: string,
+    locationId: string,
+    userId: string
+  ): Promise<boolean> {
+    const inspection = await this._hiveInspectionRepository.findHiveInspectionByMajorInspectionLocationAndUser(
+      hiveInspectionId,
+      majorInspectionId,
+      locationId,
+      userId
+    );
+    return inspection !== null;
+  }
+
+  public async checkHiveInspectionOwnershipInHive(
+    inspectionId: string,
+    hiveId: string,
+    locationId: string,
+    userId: string
+  ): Promise<boolean> {
+    const inspection = await this._hiveInspectionRepository.findHiveInspectionByHiveLocationAndUser(
+      inspectionId,
+      hiveId,
+      locationId,
+      userId
+    );
     return inspection !== null;
   }
 
   /**
-   * Checks ownership through Location → Hive → HiveInspection.
-   */
-  public async checkHiveInspectionOwnershipInHive(inspectionId: string, hiveId: string, locationId: string, userId: string): Promise<boolean> {
-    const inspection = await this._hiveInspectionRepository.findHiveInspectionByHiveLocationAndUser(inspectionId, hiveId, locationId, userId);
-    return inspection !== null;
-  }
-
-  /**
-   * Retrieves the complete history for one hive, optionally constrained by
-   * inclusive ISO date boundaries. Ownership is checked independently of
-   * inspection records so a hive with no history is still secured correctly.
-   *
-   * Returns null when the hive does not belong to the requested location/user.
+   * Returns full history for a hive. User access is owner-scoped; admin/vet
+   * access is global but still validates that the hive belongs to the URL location.
    */
   public async getHiveInspectionHistory(
     hiveId: string,
     locationId: string,
     userId: string,
     startDate?: string,
-    endDate?: string
+    endDate?: string,
+    canReadAll = false
   ): Promise<HiveInspectionServiceRetrievedDTO[] | null> {
-    const ownsHive = await this._hiveInspectionRepository.findHiveByLocationAndUser(hiveId, locationId, userId);
-    if (!ownsHive) return null;
+    const hiveExistsInLocation = canReadAll
+      ? await this._hiveInspectionRepository.findHiveByLocation(hiveId, locationId)
+      : await this._hiveInspectionRepository.findHiveByLocationAndUser(hiveId, locationId, userId);
 
+    if (!hiveExistsInLocation) return null;
     return this._hiveInspectionRepository.findAllByHiveId(hiveId, startDate, endDate);
   }
 }
