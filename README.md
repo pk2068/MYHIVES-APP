@@ -1,115 +1,190 @@
-# MYHIVES-APP Overview
+# MYHIVES-APP
 
-This is a Node.js + Express + TypeScript REST API for managing beekeeping data (users, locations, hives, major inspections and hive inspections).​
-PostgreSQL is accessed via sequelize-typescript models, and JWT-based auth is used (with optional Google/LinkedIn OAuth).​
+Node.js / Express 5 / TypeScript REST API for managing beekeeping data: users, apiary locations, hives, major inspections and hive inspections.
 
-Base API path: /api/v1 (for example: http://localhost:3000/api/v1).​
+## Technology
 
-Check server running on http://localhost:3000/api/v1/health
+- Runtime: Node.js
+- API: Express 5 with TypeScript
+- Database: PostgreSQL
+- ORM: Sequelize 6 with sequelize-typescript models
+- Authentication: JWT bearer token, bcrypt password hashing and Redis token blacklist
+- Validation: Joi
+- Tests: Vitest, Supertest
+- Other infrastructure: Redis
 
-# Tech stack
+## Run locally
 
-Runtime: Node.js, Express, TypeScript.​
+The server listens on the configured port (the development URL used in this project is http://localhost:3000).
 
-Database: PostgreSQL, sequelize-typescript models with associations for users, locations, hives, major_inspections and hive_inspections.​
+    npm install
+    npm run dev
 
-Auth: Username/password with bcrypt and JWT. Google and LinkedIn OAuth hooks will follow later.​
+The API base path is http://localhost:3000/api/v1.
 
-Middleware: CORS, Helmet, Morgan, JSON/urlencoded body parsing, centralized error handler.​
+Health check: GET /api/v1/health
 
-4 routes
+Database and Redis connection settings are read from the environment configuration. Use the repository's .env and Docker Compose files for development and test environments.
 
-> apiRouter.use('/auth', authRoutes);
+## Authentication
 
-> apiRouter.use('/locations', locationRoutes);
+### Authentication endpoints
 
-app.use('/api/v1/locations/:locationId/major-inspections', majorInspectionRoutes);
-app.use('/api/v1/locations/:locationId/major-inspections/:majorInspectionId/hive-inspections', hiveInspectionRoutes);
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | /api/v1/auth/register | Register a user |
+| POST | /api/v1/auth/login | Log in and receive an access token |
+| GET | /api/v1/auth/me | Get the authenticated user's profile |
+| PUT | /api/v1/auth/me | Update the authenticated user's profile |
+| POST | /api/v1/auth/logout | Blacklist the current bearer token and clear the login cookie |
+| GET | /api/v1/auth/refresh-token | Request a new access token |
+| GET | /api/v1/auth/google-login | Start Google OAuth |
+| GET | /api/v1/auth/google-login/callback | Google OAuth callback |
 
-## General Endpoints
+A successful login returns a JWT in the JSON response and also sets an HTTP-only cookie named jwtcookie.
 
-**GET** /api/v1/health (The health check endpoint)
+**Important for frontend integration:** the current isAuthenticated middleware reads the JWT from the Authorization request header in the form Bearer <access-token>. It does not read the jwtcookie cookie. Therefore, protected API requests must currently send the bearer token in the header. The cookie being set by login does not, by itself, authenticate subsequent API requests.
 
-# 1. 🔑 Authentication Endpoints (/api/v1/auth)
+Example request header:
 
-- ## _POST_ /api/v1/auth/register
+    Authorization: Bearer <access-token>
 
-        Description : Creates a new user account.
+The logout endpoint also expects the bearer token in the Authorization header. The middleware checks Redis for a blacklisted token.
 
-- ## _POST_ /api/v1/auth/login
+## Roles and access rules
 
-        Description: Authenticates a user and returns a JWT token.
+The API uses four application roles:
 
-- ## _GET_ /api/v1/auth/me
+| Role | Location information | Hives and inspections | Writes |
+|---|---|---|---|
+| user | Can read full details of all apiary locations, including owner and active-hive count | Can read only hives and inspections belonging to their own locations | Can create locations and manage hives/inspections in their own locations; cannot delete locations |
+| admin | Full access to all locations | Full access to all hives and inspections | Can manage all locations, hives and inspections; can manage users, roles and metadata |
+| vet | Can read full details of all locations | Read-only access to hives and inspections across locations | Read-only; cannot create, update or delete these resources |
+| spectator | Can see the location list and individual location summaries only: location ID, owner ID/name and active-hive count | Cannot access individual hives or inspection data | No write access |
 
-        Description: Retrieves the authenticated user's profile information.
+For locations belonging to other beekeepers, a regular user receives location information and the aggregate number of active hives only through the location summary. The API does not expose those other beekeepers' individual hive records or inspections to that user.
 
-- ## _POST_ /api/v1/auth/logout
+The activeHiveCount field is an aggregate count of hives where hives.is_active = TRUE. It is not a list of hive records.
 
-        Description: Invalidates the user's current session or token.
+A vet remains read-only even if the account also has the user role. An administrator is the explicit write-capable privileged role.
 
-## 2. 📍 Location Endpoints (/api/v1/locations)
+## API endpoints
 
-- ## _POST_ /api/v1/locations
+All endpoints below are relative to /api/v1. Unless explicitly marked public, they require authentication and the appropriate role.
 
-        Description: Creates a new beehive location for the authenticated user.
+### Health
 
-- ## _GET_ /api/v1/locations
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | /health | Public | API health check |
 
-        Description: Retrieves a list of all locations for the authenticated user.
+### Apiary locations
 
-- ## _GET_ /api/v1/locations/{locationId}
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | /locations | user, admin | Create a location for the authenticated user |
+| GET | /locations | user, admin, vet, spectator | List apiary locations with role-appropriate response fields |
+| GET | /locations/map | admin, vet, spectator | Map endpoint; currently returns mock/test data |
+| GET | /locations/:locationId | user, admin, vet, spectator | Retrieve a location; spectator receives a restricted summary |
+| PUT | /locations/:locationId | owner user, admin | Update a location |
+| DELETE | /locations/:locationId | admin | Delete a location |
 
-        Description: Retrieves a specific location by its ID.
+The location response includes the stored location fields, including country, and the summary fields ownerUsername and activeHiveCount for roles that can see the full location response. The spectator projection is restricted to the location and owner identifiers/name plus the active-hive count.
 
-- ## _PUT_ /api/v1/locations/{locationId}
+### Hives
 
-        Description: Updates an existing location by its ID.
+The hive endpoints are nested under a location.
 
-- ## _DELETE_ /api/v1/locations/{locationId}
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | /locations/:locationId/hives | owner user, admin, vet | List hives in the location |
+| POST | /locations/:locationId/hives | owner user, admin | Create a hive in the location |
+| GET | /locations/:locationId/hives/:hive_id | owner user, admin, vet | Retrieve one hive in the location |
+| PUT | /locations/:locationId/hives/:hive_id | owner user, admin | Update a hive in the location |
+| DELETE | /locations/:locationId/hives/:hive_id | owner user, admin | Delete one hive in the location |
+| DELETE | /locations/:locationId/hives | owner user, admin | Delete all hives in the location |
 
-        Description: Deletes a specific location by its ID.
+### Major inspections
 
-# 3. 🗓️ Major Inspection Endpoints (/api/v1/locations/{locationId}/major-inspections)
+Major inspections belong to a location.
 
-- ## _POST_ /api/v1/locations/{locationId}/major-inspections
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | /locations/:locationId/major-inspections | owner user, admin | Create a major inspection |
+| GET | /locations/:locationId/major-inspections | owner user, admin, vet | List major inspections for a location |
+| GET | /locations/:locationId/major-inspections/:majorInspectionId | owner user, admin, vet | Retrieve one major inspection |
+| PUT | /locations/:locationId/major-inspections/:majorInspectionId | owner user, admin | Update a major inspection |
+| DELETE | /locations/:locationId/major-inspections/:majorInspectionId | owner user, admin | Delete a major inspection |
 
-         Description: Creates a new major inspection for a specific location.
+### Hive inspections
 
-- ## _GET_ /api/v1/locations/{locationId}/major-inspections
+Hive inspections are nested under a major inspection.
 
-        Description: Retrieves all major inspections for a specific location.
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | /locations/:locationId/major-inspections/:majorInspectionId/hive-inspections | owner user, admin | Create a hive inspection; the hive and major inspection must belong to the requested location |
+| GET | /locations/:locationId/major-inspections/:majorInspectionId/hive-inspections | owner user, admin, vet | List hive inspections for a major inspection |
+| GET | /locations/:locationId/major-inspections/:majorInspectionId/hive-inspections/:hiveInspectionId | owner user, admin, vet | Retrieve one hive inspection |
+| PUT | /locations/:locationId/major-inspections/:majorInspectionId/hive-inspections/:hiveInspectionId | owner user, admin | Update a hive inspection; its parent hive cannot be changed through this endpoint |
+| DELETE | /locations/:locationId/major-inspections/:majorInspectionId/hive-inspections/:hiveInspectionId | owner user, admin | Delete a hive inspection |
 
-- ## _GET_ /api/v1/locations/{locationId}/major-inspections/{majorInspectionId}
+### Hive inspection history
 
-       Description: Retrieves a specific major inspection by its ID.
+A hive's inspection history is also available directly under the hive resource.
 
-- ## _PUT_ /api/v1/locations/{locationId}/major-inspections/{majorInspectionId}
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | /locations/:locationId/hives/:hive_id/inspections | owner user, admin, vet | Retrieve all inspections for one hive |
 
-        Description: Updates a specific major inspection by its ID.
+Optional query parameters:
 
-- ## _DELETE_ /api/v1/locations/{locationId}/major-inspections/{majorInspectionId}
+- startDate=YYYY-MM-DD: include inspections on or after this date.
+- endDate=YYYY-MM-DD: include inspections on or before this date.
+- Both parameters are optional and inclusive. If neither is supplied, the complete history is returned. If both are supplied, endDate must not be earlier than startDate.
 
-        Description: Deletes a specific major inspection by its ID.
+Examples:
 
-# 4. 🐝 Hive Inspection Endpoints (/api/v1/locations/{locationId}/major-inspections/{majorInspectionId}/hive-inspections)
+    GET /api/v1/locations/{locationId}/hives/{hive_id}/inspections
+    GET /api/v1/locations/{locationId}/hives/{hive_id}/inspections?startDate=2026-01-01
+    GET /api/v1/locations/{locationId}/hives/{hive_id}/inspections?startDate=2026-01-01&endDate=2026-06-30
 
-- ## _POST_ `/api/v1/locations/{locationId}/major-inspections/{majorInspectionId}/hive-inspections`
+An owned hive with no inspections returns an empty array. A hive that does not belong to the requested location (or to the authenticated user, for a regular user) is not exposed.
 
-        Description: Creates a new hive inspection for a specific major inspection.
+### Metadata
 
-- ## _GET_ /api/v1/locations/{locationId}/major-inspections/{majorInspectionId}/hive-inspections
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | /metadata | Public | Retrieve lookup metadata |
+| POST | /metadata/seed | admin | Create/seed metadata |
+| POST | /metadata/:category | admin | Replace metadata values for a category |
+| DELETE | /metadata/:category | admin | Delete metadata values by ID |
+| PATCH | /metadata/:category/:id/status | admin | Activate/deactivate a metadata value |
 
-       Description: Retrieves all hive inspections for a specific major inspection.
+### Administration
 
-- ## _GET_ /api/v1/locations/{locationId}/major-inspections/{majorInspectionId}/hive-inspections/{hiveInspectionId}
+All administration endpoints require the admin role.
 
-        Description: Retrieves a specific hive inspection by its ID.
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | /admin/roles | List roles |
+| GET | /admin/users | List users with roles |
+| GET | /admin/users/:user_id | Retrieve a user |
+| GET | /admin/user-roles/:role_id | List users assigned to a role |
+| POST | /admin/user-roles | Assign a role to a user |
+| DELETE | /admin/user-roles | Remove a role from a user |
 
-- ## _PUT_ /api/v1/locations/{locationId}/major-inspections/{majorInspectionId}/hive-inspections/{hiveInspectionId}
+## Tests and verification
 
-        Description: Updates a specific hive inspection by its ID.
+    npm run build
+    npm run test:unit
+    npm run test:int
 
-- ## _DELETE_ /api/v1/locations/{locationId}/major-inspections/{majorInspectionId}/hive-inspections/{hiveInspectionId}
+- npm run build runs the TypeScript project build.
+- npm run test:unit runs unit tests.
+- npm run test:int runs integration tests using the test environment configuration. Start the test database first with npm run test:docker:up, or use npm run test:init to start the test Docker services and run the integration suite.
 
-        Description: Deletes a specific hive inspection by its ID.
+## Current limitations and integration notes
+
+- GET /locations/map still returns placeholder data. It is not yet connected to the PostgreSQL location records.
+- Authentication middleware currently uses the bearer token header; it does not authenticate from the jwtcookie cookie.
+- The API exposes location summaries to support shared apiary discovery, while hive and inspection data remains protected by role and ownership checks.
