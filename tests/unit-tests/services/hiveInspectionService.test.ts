@@ -160,6 +160,44 @@ describe('HiveInspectionService Unit Tests', () => {
     });
   });
 
+
+    it('allows admin deletion only after validating the major inspection belongs to the URL location', async () => {
+      mockMajorInspectionService.getMajorInspectionById = vi.fn().mockResolvedValue({ major_inspection_id: mockMajorInspectionId });
+      mockRepository.findByIdInMajorInspection.mockResolvedValue(mockRetrieved);
+      mockRepository.deleteInMajorInspection.mockResolvedValue(1);
+
+      const result = await service.deleteHiveInspection(
+        mockInspectionId, mockMajorInspectionId, mockLocationId, mockUserId, mockHiveId, true
+      );
+
+      expect(mockMajorInspectionService.getMajorInspectionById).toHaveBeenCalledWith(mockMajorInspectionId, mockLocationId);
+      expect(mockRepository.findByIdInMajorInspection).toHaveBeenCalledWith(mockInspectionId, mockMajorInspectionId);
+      expect(result).toBe(true);
+    });
+
+    it('allows vet history reads only when the hive belongs to the requested location', async () => {
+      mockRepository.findHiveByLocation.mockResolvedValue(true);
+
+      const result = await service.getHiveInspectionHistory(
+        mockHiveId, mockLocationId, mockUserId, undefined, undefined, true
+      );
+
+      expect(mockRepository.findHiveByLocation).toHaveBeenCalledWith(mockHiveId, mockLocationId);
+      expect(mockRepository.findAllByHiveId).toHaveBeenCalledWith(mockHiveId, undefined, undefined);
+      expect(result).toEqual([mockRetrieved]);
+    });
+
+    it('does not return privileged hive history when the hive is outside the URL location', async () => {
+      mockRepository.findHiveByLocation.mockResolvedValue(false);
+
+      const result = await service.getHiveInspectionHistory(
+        mockHiveId, mockLocationId, mockUserId, undefined, undefined, true
+      );
+
+      expect(result).toBeNull();
+      expect(mockRepository.findAllByHiveId).not.toHaveBeenCalled();
+    });
+
   // ------------------------------------------------------------------
   // updateHiveInspection
   // ------------------------------------------------------------------
@@ -210,7 +248,7 @@ describe('HiveInspectionService Unit Tests', () => {
       expect(mockRepository.findHiveInspectionByMajorInspectionLocationAndUser).toHaveBeenCalledWith(mockInspectionId, mockMajorInspectionId, mockLocationId, mockUserId);
 
       // 2. Verify repository delete was called
-      expect(mockRepository.delete).toHaveBeenCalledWith(mockInspectionId);
+      expect(mockRepository.deleteInMajorInspection).toHaveBeenCalledWith(mockInspectionId, mockMajorInspectionId);
 
       // 3. Verify the final result
       expect(result).toBe(true);
@@ -225,7 +263,7 @@ describe('HiveInspectionService Unit Tests', () => {
       expect(result).toBe(false);
 
       // Verify delete was NOT called
-      expect(mockRepository.delete).not.toHaveBeenCalled();
+      expect(mockRepository.deleteInMajorInspection).not.toHaveBeenCalled();
     });
 
     it('should return false if the delete operation affects zero rows', async () => {
@@ -237,7 +275,7 @@ describe('HiveInspectionService Unit Tests', () => {
       const result = await service.deleteHiveInspection(mockInspectionId, mockMajorInspectionId, mockLocationId, mockUserId, mockHiveId);
 
       expect(result).toBe(false);
-      expect(mockRepository.delete).toHaveBeenCalledTimes(1);
+      expect(mockRepository.deleteInMajorInspection).toHaveBeenCalledTimes(1);
     });
   });
 });
