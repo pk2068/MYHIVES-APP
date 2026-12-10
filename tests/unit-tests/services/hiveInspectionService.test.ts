@@ -53,7 +53,7 @@ describe('HiveInspectionService Unit Tests', () => {
   // ------------------------------------------------------------------
   describe('createHiveInspection', () => {
     it('should successfully call the repository create method and return the created DTO', async () => {
-      const result = await service.createHiveInspection(mockCreateData);
+      const result = await service.createHiveInspection(mockCreateData, mockLocationId, mockUserId);
 
       // 1. Verify repository was called correctly
       expect(mockRepository.create).toHaveBeenCalledWith(mockCreateData);
@@ -63,6 +63,16 @@ describe('HiveInspectionService Unit Tests', () => {
       expect(result).toEqual(mockRetrieved);
     });
   });
+
+
+    it('does not create an inspection when its hive is outside the owned location', async () => {
+      mockRepository.findHiveByLocationAndUser.mockResolvedValue(false);
+
+      const result = await service.createHiveInspection(mockCreateData, mockLocationId, mockUserId);
+
+      expect(result).toBeNull();
+      expect(mockRepository.create).not.toHaveBeenCalled();
+    });
 
   // ------------------------------------------------------------------
   // getHiveInspectionById
