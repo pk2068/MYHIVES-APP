@@ -1,10 +1,11 @@
 import { Request, Response, NextFunction } from 'express';
 import { CustomError } from '../middleware/errorHandler.js';
-import { LocationService } from '../services/location-service.js'; // Import the service
+import { LocationService } from '../services/location-service.js';
 import { LocationControllerOutputDTO, LocationControllerListOutputDTO, LocationControllerCreateInputDTO, LocationControllerUpdateInputDTO } from './dto/location-controller.dto.js';
 import { LocationServiceCreateDTO, LocationServiceRetrievedDTO, LocationServiceUpdateDTO } from '../services/dto/location-service.dto.js';
 import { LocationServiceToControllerMapper } from '../utils/converters/location/service-to-controller.mapper.js';
 import { LocationControllerToServiceMapper } from '../utils/converters/location/controller-to-service.mapper.js';
+import { getCurrentUserRoles } from '../middleware/permission.js';
 import httpStatus from 'http-status';
 
 export class LocationController {
@@ -16,98 +17,127 @@ export class LocationController {
 
   public createLocation = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      if (!req.currentUser || !req.currentUser.id) {
-        const custErr = new Error('Authentication required.') as CustomError;
-        custErr.statusCode = httpStatus.UNAUTHORIZED;
-        throw custErr;
+      if (!req.currentUser?.id) {
+        const error = new Error('Authentication required.') as CustomError;
+        error.statusCode = httpStatus.UNAUTHORIZED;
+        throw error;
       }
-      const userId = req.currentUser.id;
-      const incomingData: LocationControllerCreateInputDTO = req.body; // from controller dto interface definition
-
-      const serviceDataParam: LocationServiceCreateDTO = LocationControllerToServiceMapper.toServiceCreateDTO(incomingData, userId);
-
-      const location: LocationServiceRetrievedDTO = await this._locationService.createLocation(serviceDataParam);
-
-      const responseData: LocationControllerOutputDTO = LocationServiceToControllerMapper.toControllerOutputDTO(location, 'Location created successfully!', true);
-
-      return res.status(httpStatus.CREATED).json(responseData);
+      const incomingData: LocationControllerCreateInputDTO = req.body;
+      const serviceData: LocationServiceCreateDTO =
+        LocationControllerToServiceMapper.toServiceCreateDTO(incomingData, req.currentUser.id);
+      const location: LocationServiceRetrievedDTO = await this._locationService.createLocation(serviceData);
+      const responseData: LocationControllerOutputDTO =
+        LocationServiceToControllerMapper.toControllerOutputDTO(location, 'Location created successfully!', true);
+      res.status(httpStatus.CREATED).json(responseData);
     } catch (error) {
-      return next(error);
+      next(error);
     }
   };
 
   public getAllLocations = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      if (!req.currentUser || !req.currentUser.id) {
-        const custErr = new Error('Authentication required.') as CustomError;
-        custErr.statusCode = httpStatus.UNAUTHORIZED;
-        throw custErr;
+      if (!req.currentUser?.id) {
+        const error = new Error('Authentication required.') as CustomError;
+        error.statusCode = httpStatus.UNAUTHORIZED;
+        throw error;
       }
 
-      // we serve the GET method .... for "/" all locations for that user
-      const locations: LocationServiceRetrievedDTO[] = await this._locationService.getAllLocationsByUserId(req.currentUser.id);
+      // All roles receive a location summary. Only non-spectator roles receive
+      // address, coordinates, notes and other full location details.
+      const locations = await this._locationService.getAllLocationsWithSummary();
+      const mapped = LocationServiceToControllerMapper.toControllerListOutputDTO(
+        locations,
+        'Locations retrieved successfully!',
+        true
+      );
+      const isSpectator = getCurrentUserRoles(req).includes('spectator');
+      const responseData: LocationControllerListOutputDTO = isSpectator
+        ? {
+            ...mapped,
+            locations: mapped.locations.map(({ id, userId, ownerUsername, activeHiveCount }) => ({
+              id,
+              userId,
+              ownerUsername,
+              activeHiveCount,
+            })),
+          }
+        : mapped;
 
-      const responseData: LocationControllerListOutputDTO = LocationServiceToControllerMapper.toControllerListOutputDTO(locations, 'Locations retrieved successfully!', true);
-
-      return res.status(httpStatus.OK).json(responseData);
+      res.status(httpStatus.OK).json(responseData);
     } catch (error) {
-      return next(error);
+      next(error);
     }
   };
 
   public getLocationById = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      if (!req.currentUser || !req.currentUser.id) {
-        const custErr = new Error('Authentication required.') as CustomError;
-        custErr.statusCode = httpStatus.UNAUTHORIZED;
-        throw custErr;
+      if (!req.currentUser?.id) {
+        const error = new Error('Authentication required.') as CustomError;
+        error.statusCode = httpStatus.UNAUTHORIZED;
+        throw error;
       }
-      const userId = req.currentUser.id;
-      const { locationId } = req.params as { [key: string]: string };
-
-      const specificLocation: LocationServiceRetrievedDTO | null = await this._locationService.getLocationById(locationId);
-
-      if (!specificLocation) {
-        const error = new Error('Location not found or unauthorized.') as CustomError;
-        error.statusCode = 404;
+      const locationId = req.params.locationId;
+      if (typeof locationId !== 'string') {
+        const error = new Error('Invalid location ID.') as CustomError;
+        error.statusCode = httpStatus.BAD_REQUEST;
         throw error;
       }
 
-      const responseData: LocationControllerOutputDTO = LocationServiceToControllerMapper.toControllerOutputDTO(specificLocation, 'Location retrieved successfully!', true);
+      const location = await this._locationService.getLocationByIdWithSummary(locationId);
+      if (!location) {
+        const error = new Error('Location not found.') as CustomError;
+        error.statusCode = httpStatus.NOT_FOUND;
+        throw error;
+      }
 
-      return res.status(httpStatus.OK).json(responseData);
+      const mapped = LocationServiceToControllerMapper.toControllerOutputDTO(
+        location,
+        'Location retrieved successfully!',
+        true
+      );
+      const isSpectator = getCurrentUserRoles(req).includes('spectator');
+      const responseData: LocationControllerOutputDTO = isSpectator
+        ? {
+            ...mapped,
+            location: {
+              id: mapped.location.id,
+              userId: mapped.location.userId,
+              ownerUsername: mapped.location.ownerUsername,
+              activeHiveCount: mapped.location.activeHiveCount,
+            },
+          }
+        : mapped;
+
+      res.status(httpStatus.OK).json(responseData);
     } catch (error) {
-      return next(error);
+      next(error);
     }
   };
 
   public updateLocation = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      if (!req.currentUser || !req.currentUser.id) {
-        const custErr = new Error('Authentication required.') as CustomError;
-        custErr.statusCode = httpStatus.UNAUTHORIZED;
-        throw custErr;
+      if (!req.currentUser?.id) {
+        const error = new Error('Authentication required.') as CustomError;
+        error.statusCode = httpStatus.UNAUTHORIZED;
+        throw error;
       }
-      const userId = req.currentUser.id;
-      const { locationId } = req.params as { [key: string]: string };
-
-      const updateDataRaw: LocationControllerUpdateInputDTO = req.body;
-
-      const updateDataForService: LocationServiceUpdateDTO = LocationControllerToServiceMapper.toServiceUpdateDTO(updateDataRaw, userId);
-
-      const updatedLocation: LocationServiceRetrievedDTO = await this._locationService.updateLocation(locationId, updateDataForService);
-
-      if (!updatedLocation) {
-        const error = new Error('Location not found or unauthorized.') as CustomError;
-        error.statusCode = 404;
+      const locationId = req.params.locationId;
+      if (typeof locationId !== 'string') {
+        const error = new Error('Invalid location ID.') as CustomError;
+        error.statusCode = httpStatus.BAD_REQUEST;
         throw error;
       }
 
-      res.status(200).json({
-        success: true,
-        message: 'Location updated successfully',
-        data: updatedLocation,
-      });
+      const updateDataRaw: LocationControllerUpdateInputDTO = req.body;
+      const updateData: LocationServiceUpdateDTO =
+        LocationControllerToServiceMapper.toServiceUpdateDTO(updateDataRaw, req.currentUser.id);
+      const updatedLocation = await this._locationService.updateLocation(locationId, updateData);
+      const responseData = LocationServiceToControllerMapper.toControllerOutputDTO(
+        updatedLocation,
+        'Location updated successfully',
+        true
+      );
+      res.status(httpStatus.OK).json(responseData);
     } catch (error) {
       next(error);
     }
@@ -115,25 +145,25 @@ export class LocationController {
 
   public deleteLocation = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      if (!req.currentUser || !req.currentUser.id) {
-        const custErr = new Error('Authentication required.') as CustomError;
-        custErr.statusCode = httpStatus.UNAUTHORIZED;
-        throw custErr;
-      }
-
-      const { locationId } = req.params as { [key: string]: string };
-      const deleted: number = await this._locationService.deleteLocation(locationId);
-
-      if (deleted === 0) {
-        const error = new Error('Location not found or unauthorized.') as CustomError;
-        error.statusCode = 404;
+      if (!req.currentUser?.id) {
+        const error = new Error('Authentication required.') as CustomError;
+        error.statusCode = httpStatus.UNAUTHORIZED;
         throw error;
       }
 
-      res.status(200).json({
-        success: true,
-        message: 'Location deleted successfully',
-      });
+      const locationId = req.params.locationId;
+      if (typeof locationId !== 'string') {
+        const error = new Error('Invalid location ID.') as CustomError;
+        error.statusCode = httpStatus.BAD_REQUEST;
+        throw error;
+      }
+      const deleted = await this._locationService.deleteLocation(locationId);
+      if (deleted === 0) {
+        const error = new Error('Location not found.') as CustomError;
+        error.statusCode = httpStatus.NOT_FOUND;
+        throw error;
+      }
+      res.status(httpStatus.OK).json({ success: true, message: 'Location deleted successfully' });
     } catch (error) {
       next(error);
     }
@@ -141,35 +171,12 @@ export class LocationController {
 
   public getMapData = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      // This endpoint retrieves data for the map view.
-      // It should ideally not require authentication if it's meant to show *all* locations to *any* user.
-      // If it's only for logged-in users, keep authenticate middleware.
-      // For showing "all registered beehive locations within a country" with owner email/username,
-      // it might require a join query to get hive counts and owner info across all users.
-      // For simplicity, let's just return a placeholder or mock data for now.
-      // A real implementation would involve a more complex query involving Users, Locations, and Major/Hive Inspections
-      // to aggregate hive counts per location.
+      // Deliberately remains mock data; real map aggregation is a separate task.
       const mockMapData = [
-        {
-          id: 'loc1',
-          latitude: 46.0569, // Ljubljana, Slovenia
-          longitude: 14.5058,
-          hiveCount: 12,
-          ownerUsername: 'SlovenianBeekeeper',
-        },
-        {
-          id: 'loc2',
-          latitude: 46.5547, // Maribor, Slovenia
-          longitude: 15.6459,
-          hiveCount: 8,
-          ownerUsername: 'ApiaryExplorer',
-        },
+        { id: 'loc1', latitude: 46.0569, longitude: 14.5058, hiveCount: 12, ownerUsername: 'SlovenianBeekeeper' },
+        { id: 'loc2', latitude: 46.5547, longitude: 15.6459, hiveCount: 8, ownerUsername: 'ApiaryExplorer' },
       ];
-
-      res.status(200).json({
-        success: true,
-        data: mockMapData,
-      });
+      res.status(httpStatus.OK).json({ success: true, data: mockMapData });
     } catch (error) {
       next(error);
     }
