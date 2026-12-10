@@ -91,8 +91,10 @@ export class HiveInspectionController {
     try {
       const hiveInspectionId = this.getSingleRouteParam(req, 'hiveInspectionId');
       const majorInspectionId = this.getSingleRouteParam(req, 'majorInspectionId');
+      const locationId = this.getSingleRouteParam(req, 'locationId');
+      const canManageAll = getCurrentUserRoles(req).includes('admin');
       const updated = await this._hiveInspectionService.updateHiveInspection(
-        hiveInspectionId, req.body as HiveInspectionServiceUpdateDTO, majorInspectionId
+        hiveInspectionId, req.body as HiveInspectionServiceUpdateDTO, majorInspectionId, locationId, canManageAll
       );
       if (!updated) {
         const error = new Error('Hive inspection not found or could not be updated.') as CustomError;
