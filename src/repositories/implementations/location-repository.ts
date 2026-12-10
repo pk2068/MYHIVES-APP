@@ -1,10 +1,15 @@
-import { Sequelize } from 'sequelize';
+import { QueryTypes, Sequelize } from 'sequelize';
 import { ILocationRepository } from '../interfaces/i-location-repository.js';
-import { Locations } from '../../database/models-ts/locations.js'; // Assuming model is imported like this
-import { LocationServiceCreateDTO, LocationServiceUpdateDTO, LocationServiceRetrievedDTO } from '../../services/dto/location-service.dto.js';
+import { Locations } from '../../database/models-ts/locations.js';
+import {
+  LocationServiceCreateDTO,
+  LocationServiceUpdateDTO,
+  LocationServiceRetrievedDTO,
+  LocationServiceWithSummaryDTO,
+} from '../../services/dto/location-service.dto.js';
 
 export class LocationRepository implements ILocationRepository {
-  private readonly db: Sequelize; // Dependency for Sequelize instance (for transactions)
+  private readonly db: Sequelize;
 
   constructor(db: Sequelize) {
     this.db = db;
@@ -25,21 +30,58 @@ export class LocationRepository implements ILocationRepository {
     return allLocations.map((location) => location.toJSON() as LocationServiceRetrievedDTO);
   }
 
+  /**
+   * Returns location metadata plus an aggregate count of active hives.
+   * The correlated subquery prevents row multiplication and does not expose hive records.
+   */
+  async findAllWithSummary(): Promise<LocationServiceWithSummaryDTO[]> {
+    return this.db.query<LocationServiceWithSummaryDTO>(
+      `SELECT
+         l.*,
+         u.username AS owner_username,
+         (
+           SELECT COUNT(*)::int
+           FROM public.hives h
+           WHERE h.location_id = l.location_id AND h.is_active = TRUE
+         ) AS active_hive_count
+       FROM public.locations l
+       LEFT JOIN public.users u ON u.user_id = l.user_id
+       ORDER BY l.name ASC`,
+      { type: QueryTypes.SELECT }
+    );
+  }
+
+  async findByIdWithSummary(id: string): Promise<LocationServiceWithSummaryDTO | null> {
+    const rows = await this.db.query<LocationServiceWithSummaryDTO>(
+      `SELECT
+         l.*,
+         u.username AS owner_username,
+         (
+           SELECT COUNT(*)::int
+           FROM public.hives h
+           WHERE h.location_id = l.location_id AND h.is_active = TRUE
+         ) AS active_hive_count
+       FROM public.locations l
+       LEFT JOIN public.users u ON u.user_id = l.user_id
+       WHERE l.location_id = :locationId
+       LIMIT 1`,
+      { replacements: { locationId: id }, type: QueryTypes.SELECT }
+    );
+    return rows[0] ?? null;
+  }
+
   async update(id: string, location: LocationServiceUpdateDTO): Promise<[number, LocationServiceRetrievedDTO[]]> {
-    // We use the managed transaction pattern for safety, guaranteeing rollback if necessary.
     return this.db.transaction(async (t) => {
       const [updatedCount, updatedLocations] = await Locations.update(location, {
         where: { location_id: id },
         returning: true,
-        transaction: t, // Pass the transaction object
+        transaction: t,
       });
 
       if (updatedCount > 1) {
-        // Safety mechanism: If more than one row was somehow affected, trigger rollback.
         throw new Error('Concurrency failure: More than one location record updated.');
       }
 
-      // If successful, commit automatically.
       return [updatedCount, updatedLocations.map((loc) => loc.toJSON() as LocationServiceRetrievedDTO)];
     });
   }
