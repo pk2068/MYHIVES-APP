@@ -46,7 +46,6 @@ const createHiveInspectionSchema = Joi.object({
 });
 
 const updateHiveInspectionSchema = Joi.object<hive_inspectionsAttributes>({
-  hive_id: Joi.string().trim().optional(),
   inspection_time: Joi.string().pattern(/^([01]\d|2[0-3]):([0-5]\d)$/).optional()
     .messages({ 'string.pattern.base': 'Inspection hour must be in HH:MM format (e.g., 14:30)' }),
   colony_health_status_id: Joi.number().integer().optional(),
