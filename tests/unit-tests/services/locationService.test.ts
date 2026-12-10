@@ -209,4 +209,27 @@ describe('LocationService', () => {
       expect(result).toBe(0);
     });
   });
+  // --- shared location summary tests ---
+  describe('location summaries', () => {
+    it('should return all locations with owner and active-hive summary data', async () => {
+      const { mockLocationWithSummary } = await import('../mocks/MockLocationRepository.js');
+      mockLocationRepository.findAllWithSummary.mockResolvedValue([mockLocationWithSummary]);
+
+      const result = await locationService.getAllLocationsWithSummary();
+
+      expect(mockLocationRepository.findAllWithSummary).toHaveBeenCalledTimes(1);
+      expect(result).toEqual([mockLocationWithSummary]);
+    });
+
+    it('should return a single location with its summary or null', async () => {
+      const { mockLocationWithSummary } = await import('../mocks/MockLocationRepository.js');
+      mockLocationRepository.findByIdWithSummary.mockResolvedValue(mockLocationWithSummary);
+
+      const result = await locationService.getLocationByIdWithSummary(mockLocationId);
+
+      expect(mockLocationRepository.findByIdWithSummary).toHaveBeenCalledWith(mockLocationId);
+      expect(result).toEqual(mockLocationWithSummary);
+    });
+  });
+
 });
