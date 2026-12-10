@@ -18,7 +18,7 @@ export interface IHiveRepository {
    * @param hive The partial update data.
    * @returns A tuple: [number of updated rows (should be 1), array of updated hive DTOs].
    */
-  update(id: string, hive: HiveServiceUpdateDTO): Promise<[number, HiveServiceRetrievedDTO[]]>;
+  update(id: string, hive: HiveServiceUpdateDTO, locationId?: string): Promise<[number, HiveServiceRetrievedDTO[]]>;
 
   /**
    * Retrieves a single hive by its ID.
