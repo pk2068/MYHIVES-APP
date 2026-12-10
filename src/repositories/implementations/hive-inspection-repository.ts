@@ -124,6 +124,14 @@ export class HiveInspectionRepository implements IHiveInspectionRepository {
     return hive !== null;
   }
 
+  async findHiveByLocation(hiveId: string, locationId: string): Promise<boolean> {
+    const hive = await Hives.findOne({
+      where: { hive_id: hiveId, location_id: locationId },
+      attributes: ['hive_id'],
+    });
+    return hive !== null;
+  }
+
   async findHiveInspectionByMajorInspectionLocationAndUser(
     hiveInspectionId: string, majorInspectionId: string, locationId: string, userId: string
   ): Promise<HiveInspectionServiceRetrievedDTO | null> {
