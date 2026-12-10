@@ -15,7 +15,24 @@ export class HiveInspectionService {
     this._majorInspectionService = majorInspectionService;
   }
 
-  public async createHiveInspection(inspectionData: HiveInspectionServiceCreateDTO): Promise<HiveInspectionServiceRetrievedDTO> {
+  public async createHiveInspection(
+    inspectionData: HiveInspectionServiceCreateDTO,
+    locationId: string,
+    userId: string,
+    canManageAll = false
+  ): Promise<HiveInspectionServiceRetrievedDTO | null> {
+    const majorInspectionExists = canManageAll
+      ? await this._majorInspectionService.getMajorInspectionById(inspectionData.major_inspection_id, locationId)
+      : await this._majorInspectionService.checkMajorInspectionOwnership(
+          inspectionData.major_inspection_id, locationId, userId
+        );
+    if (!majorInspectionExists) return null;
+
+    const hiveExistsInLocation = canManageAll
+      ? await this._hiveInspectionRepository.findHiveByLocation(inspectionData.hive_id, locationId)
+      : await this._hiveInspectionRepository.findHiveByLocationAndUser(inspectionData.hive_id, locationId, userId);
+    if (!hiveExistsInLocation) return null;
+
     return this._hiveInspectionRepository.create(inspectionData);
   }
 
