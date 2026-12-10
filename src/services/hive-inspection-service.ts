@@ -41,8 +41,15 @@ export class HiveInspectionService {
   public async updateHiveInspection(
     inspectionId: string,
     updateData: HiveInspectionServiceUpdateDTO,
-    majorInspectionId?: string
+    majorInspectionId?: string,
+    locationId?: string,
+    canManageAll = false
   ): Promise<HiveInspectionServiceRetrievedDTO | null> {
+    if (canManageAll) {
+      if (!majorInspectionId || !locationId) return null;
+      const majorInspection = await this._majorInspectionService.getMajorInspectionById(majorInspectionId, locationId);
+      if (!majorInspection) return null;
+    }
     const result = majorInspectionId
       ? await this._hiveInspectionRepository.updateInMajorInspection(inspectionId, majorInspectionId, updateData)
       : await this._hiveInspectionRepository.update(inspectionId, updateData);
