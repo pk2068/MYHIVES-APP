@@ -1,47 +1,48 @@
 import { Request, Response, NextFunction } from 'express';
-import { LocationService } from '../services/location-service.js'; // To check location ownership
+import { LocationService } from '../services/location-service.js';
 import { MajorInspectionService } from '../services/major-inspection-service.js';
 import { HiveInspectionService } from '../services/hive-inspection-service.js';
 import httpStatus from 'http-status';
 import { CustomError } from '../middleware/errorHandler.js';
-import { ParamsDictionary } from 'express-serve-static-core';
+import { getCurrentUserRoles } from './permission.js';
 
-// interface LocationParams extends ParamsDictionary {
-//   locationId: string;
-// }
+const hasGlobalReadAccess = (req: Request): boolean => {
+  const roles = getCurrentUserRoles(req);
+  return roles.includes('admin') || roles.includes('vet');
+};
 
 /**
- * Middleware factory that accepts an instance of LocationService via Dependency Injection.
- * It returns the actual Express middleware function which checks if the authenticated user
- * owns the resource specified by :locationId.
- *
- * @param locationService An instance of the LocationService used to perform the check.
- * @returns The Express middleware function to be used in routes.
+ * Checks location ownership for beekeeper operations.
+ * Admin and vet can pass the location boundary; route-level role authorization
+ * must still prevent vets from performing write operations.
  */
 const checkLocationOwnership = (locationService: LocationService) => {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const locationId = req.params.locationId as string;
-      // req.currentUser is set by a preceding authentication middleware (like isAuthenticated)
-      const userId = req.currentUser?.id;
-
-      if (!userId) {
-        // This should be caught by isAuthenticated, but is a necessary safety check
+      if (!req.currentUser?.id) {
         const error = new Error('Authentication required for ownership check.') as CustomError;
-        error.statusCode = httpStatus.UNAUTHORIZED; // 401
+        error.statusCode = httpStatus.UNAUTHORIZED;
         throw error;
       }
 
-      // Call the non-static instance method on the injected service
-      const isOwner = await locationService.checkLocationOwnership(locationId, userId);
+      if (hasGlobalReadAccess(req)) {
+        return next();
+      }
 
+      const locationId = req.params.locationId;
+      if (typeof locationId !== 'string') {
+        const error = new Error('Invalid or missing location ID.') as CustomError;
+        error.statusCode = httpStatus.BAD_REQUEST;
+        throw error;
+      }
+
+      const isOwner = await locationService.checkLocationOwnership(locationId, req.currentUser.id);
       if (!isOwner) {
         const error = new Error('Forbidden. You do not own this location.') as CustomError;
-        error.statusCode = httpStatus.FORBIDDEN; // 403
+        error.statusCode = httpStatus.FORBIDDEN;
         throw error;
       }
 
-      // Ownership confirmed, proceed
       next();
     } catch (error) {
       next(error);
@@ -50,81 +51,93 @@ const checkLocationOwnership = (locationService: LocationService) => {
 };
 
 /**
- * Middleware factory that checks if the authenticated user owns a Major Inspection
- * via its associated Location.
- * * @param majorInspectionService An instance of the MajorInspectionService.
- * @returns The Express middleware function.
+ * Checks ownership of a major inspection through Location → MajorInspection.
+ * Admin and vet may read across owners. Write routes must independently restrict
+ * allowed roles (vet is read-only).
  */
 export const checkMajorInspectionOwnership = (majorInspectionService: MajorInspectionService) => {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const locationId = req.params.locationId as string;
-      const majorInspectionId = req.params.majorInspectionId as string;
-      const userId = req.currentUser?.id;
-
-      if (!userId || !locationId || !majorInspectionId) {
-        // If any ID is missing, something is wrong with the preceding middleware or routing.
-        const error = new Error('Missing authentication or resource IDs.') as CustomError;
-        error.statusCode = httpStatus.BAD_REQUEST; // 400
+      if (!req.currentUser?.id) {
+        const error = new Error('Authentication required for ownership check.') as CustomError;
+        error.statusCode = httpStatus.UNAUTHORIZED;
         throw error;
       }
 
-      // --- 🔑 The Core Check (Service/Repository Delegation) ---
-      // The MajorInspectionService should have a dedicated method for this.
-      const isOwner = await majorInspectionService.checkMajorInspectionOwnership(majorInspectionId, locationId, userId);
+      if (hasGlobalReadAccess(req)) {
+        return next();
+      }
+
+      const locationId = req.params.locationId;
+      const majorInspectionId = req.params.majorInspectionId;
+      if (typeof locationId !== 'string' || typeof majorInspectionId !== 'string') {
+        const error = new Error('Missing or invalid resource IDs.') as CustomError;
+        error.statusCode = httpStatus.BAD_REQUEST;
+        throw error;
+      }
+
+      const isOwner = await majorInspectionService.checkMajorInspectionOwnership(
+        majorInspectionId,
+        locationId,
+        req.currentUser.id
+      );
 
       if (!isOwner) {
         const error = new Error('Forbidden. You do not own this Major Inspection or it does not exist.') as CustomError;
-        error.statusCode = httpStatus.FORBIDDEN; // 403
+        error.statusCode = httpStatus.FORBIDDEN;
         throw error;
       }
 
-      // Ownership confirmed. Proceed to the Controller.
       next();
     } catch (error) {
-      // Forward error to Express error handler middleware
       next(error);
     }
   };
 };
 
 /**
- * Middleware factory that checks if the authenticated user owns a Major Inspection
- * via its associated Location.
- * * @param hiveInspectionService An instance of the MajorInspectionService.
- * @returns The Express middleware function.
+ * Checks ownership of a hive inspection through its major inspection and location.
+ * Admin and vet may read across owners. Route-level authorization keeps vet read-only.
  */
 export const checkHiveInspectionOwnership = (hiveInspectionService: HiveInspectionService) => {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const locationId = req.params.locationId as string;
-      const majorInspectionId = req.params.majorInspectionId as string;
-      const hiveInspectionId = req.params.hiveInspectionId as string;
-      const userId = req.currentUser?.id;
-      // const hiveId = req.body.hiveId as string; //
-
-      if (!userId || !locationId || !majorInspectionId || !hiveInspectionId) {
-        const error = new Error('Missing authentication or resource IDs.') as CustomError;
-        error.statusCode = httpStatus.BAD_REQUEST; // 400
+      if (!req.currentUser?.id) {
+        const error = new Error('Authentication required for ownership check.') as CustomError;
+        error.statusCode = httpStatus.UNAUTHORIZED;
         throw error;
       }
 
-      // --- 🔑 The Core Check (Service/Repository Delegation) ---
-      // The MajorInspectionService should have a dedicated method for this.
-      // ✅ Check ownership using params only (no body dependency)
-      const isOwner = await hiveInspectionService.checkHiveInspectionOwnership(hiveInspectionId, majorInspectionId, locationId, userId);
-      //const isOwner = await hiveInspectionService.checkHiveInspectionOwnership(hiveInspectionId, majorInspectionId, userId);
+      if (hasGlobalReadAccess(req)) {
+        return next();
+      }
+
+      const { locationId, majorInspectionId, hiveInspectionId } = req.params;
+      if (
+        typeof locationId !== 'string' ||
+        typeof majorInspectionId !== 'string' ||
+        typeof hiveInspectionId !== 'string'
+      ) {
+        const error = new Error('Missing or invalid resource IDs.') as CustomError;
+        error.statusCode = httpStatus.BAD_REQUEST;
+        throw error;
+      }
+
+      const isOwner = await hiveInspectionService.checkHiveInspectionOwnership(
+        hiveInspectionId,
+        majorInspectionId,
+        locationId,
+        req.currentUser.id
+      );
 
       if (!isOwner) {
         const error = new Error('Forbidden. You do not own this Hive Inspection or it does not exist.') as CustomError;
-        error.statusCode = httpStatus.FORBIDDEN; // 403
+        error.statusCode = httpStatus.FORBIDDEN;
         throw error;
       }
 
-      // Ownership confirmed. Proceed to the Controller.
       next();
     } catch (error) {
-      // Forward error to Express error handler middleware
       next(error);
     }
   };
