@@ -172,11 +172,11 @@ describe('HiveService', () => {
       const updateSpy = vi.spyOn(mockHiveRepository, 'update').mockResolvedValue([1, [MOCK_HIVE_UPDATED_AFTER]]);
 
       // Act
-      const result = await hiveService.updateHive(MOCK_HIVE_UPDATED_AFTER.hive_id!, MOCK_HIVE_UPDATE);
+      const result = await hiveService.updateHive(MOCK_HIVE_UPDATED_AFTER.hive_id!, { ...MOCK_HIVE_UPDATE, location_id: MOCK_LOCATION_ID });
 
       // Assert
-      expect(findByIdSpy).toHaveBeenCalledWith(MOCK_HIVE_UPDATED_AFTER.hive_id);
-      expect(updateSpy).toHaveBeenCalledWith(MOCK_HIVE_UPDATED_AFTER.hive_id, MOCK_HIVE_UPDATE);
+      expect(findByIdSpy).toHaveBeenCalledWith(MOCK_HIVE_UPDATED_AFTER.hive_id, MOCK_LOCATION_ID);
+      expect(updateSpy).toHaveBeenCalledWith(MOCK_HIVE_UPDATED_AFTER.hive_id, { ...MOCK_HIVE_UPDATE, location_id: MOCK_LOCATION_ID }, MOCK_LOCATION_ID);
       expect(result).toEqual(MOCK_HIVE_UPDATED_AFTER);
     });
 
@@ -186,7 +186,7 @@ describe('HiveService', () => {
       const updateSpy = vi.spyOn(mockHiveRepository, 'update'); // Should not be called
 
       // Act
-      const result = await hiveService.updateHive('non-existent-id', MOCK_HIVE_UPDATE);
+      const result = await hiveService.updateHive('non-existent-id', { ...MOCK_HIVE_UPDATE, location_id: MOCK_LOCATION_ID });
 
       // Assert
       expect(findByIdSpy).toHaveBeenCalled();
