@@ -60,13 +60,14 @@ export class HiveService {
    */
   public async updateHive(hiveId: string, updateData: HiveServiceUpdateDTO): Promise<HiveServiceRetrievedDTO | null> {
     // Check if the hive exists and belongs to the user and location
-    const hiveToUpdate = await this._hiveRepository.findById(hiveId);
+    const locationId = updateData.location_id;
+    const hiveToUpdate = await this._hiveRepository.findById(hiveId, locationId);
 
     if (!hiveToUpdate) {
       return null;
     }
 
-    const [numberOfAffectedRows, affectedRows] = await this._hiveRepository.update(hiveId, updateData);
+    const [numberOfAffectedRows, affectedRows] = await this._hiveRepository.update(hiveId, updateData, locationId);
 
     if (numberOfAffectedRows === 0) {
       return null;
