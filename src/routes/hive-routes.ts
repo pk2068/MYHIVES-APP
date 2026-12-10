@@ -79,10 +79,10 @@ hiveRouter.get(
 
 // GET /api/v1/locations/:locationId/hives
 hiveRouter.get('/', authorizeRole(['admin', 'vet', 'user']), validate({ params: createHiveParamSchema }), hiveController.getAllHives);
-hiveRouter.post('/', validate({ params: createHiveParamSchema, body: createHivesBodySchema }), hiveController.createHive);
+hiveRouter.post('/', authorizeRole(['user', 'admin']), validate({ params: createHiveParamSchema, body: createHivesBodySchema }), hiveController.createHive);
 hiveRouter.get('/:hive_id', authorizeRole(['admin', 'vet', 'user']), validate({ params: updateHiveParamSchema }), hiveController.getHiveById);
-hiveRouter.put('/:hive_id', authorizeRole(['user']), validate({ params: updateHiveParamSchema, body: updateHivesBodySchema }), hiveController.updateHive);
-hiveRouter.delete('/:hive_id', authorizeRole(['user']), validate({ params: updateHiveParamSchema }), hiveController.deleteHive);
+hiveRouter.put('/:hive_id', authorizeRole(['user', 'admin']), validate({ params: updateHiveParamSchema, body: updateHivesBodySchema }), hiveController.updateHive);
+hiveRouter.delete('/:hive_id', authorizeRole(['user', 'admin']), validate({ params: updateHiveParamSchema }), hiveController.deleteHive);
 hiveRouter.delete('/', authorizeRole(['user', 'admin']), validate({ params: createHiveParamSchema }), hiveController.deleteAllHives);
 
 export default hiveRouter;
