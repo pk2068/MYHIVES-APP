@@ -270,7 +270,7 @@ describe('HiveInspectionService Unit Tests', () => {
       // Ensure the service can find the inspection initially
       mockRepository.findHiveInspectionByMajorInspectionLocationAndUser.mockResolvedValue(mockRetrieved);
       // Mock the repository to indicate no rows were deleted
-      mockRepository.delete.mockResolvedValue(0);
+      mockRepository.deleteInMajorInspection.mockResolvedValue(0);
 
       const result = await service.deleteHiveInspection(mockInspectionId, mockMajorInspectionId, mockLocationId, mockUserId, mockHiveId);
 
