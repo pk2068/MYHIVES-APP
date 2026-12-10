@@ -3,6 +3,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { CustomError } from '../middleware/errorHandler.js';
 import { MajorInspectionService } from '../services/major-inspection-service.js';
+import { getCurrentUserRoles } from '../middleware/permission.js';
 //import { LocationService } from '../services/location-service.js'; // To check locat
 import { MajorInspectionServiceRetrievedDTO, MajorInspectionServiceCreateDTO, MajorInspectionServiceUpdateDTO } from '#services/dto/major-inspection-service.dto.js';
 
@@ -97,7 +98,7 @@ export class MajorInspectionController {
     try {
       const { majorInspectionId, locationId } = req.params as { [key: string]: string };
       const userId = req.currentUser!.id;
-      const deleted = await this._majorInspectionService.deleteMajorInspection(locationId, majorInspectionId, userId);
+      const deleted = await this._majorInspectionService.deleteMajorInspection(locationId, majorInspectionId, userId, getCurrentUserRoles(req).includes('admin'));
 
       if (!deleted) {
         const error = new Error('cMajor inspection not found.') as CustomError;
