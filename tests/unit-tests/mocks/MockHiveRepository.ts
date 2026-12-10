@@ -45,7 +45,7 @@ const mockHiveUpdatedAfter: HiveServiceRetrievedDTO = {
 // Implement the interface with Jest mock functions
 export class MockHiveRepository implements IHiveRepository {
   create: MockedFunction<(hive: HiveServiceCreateDTO) => Promise<HiveServiceRetrievedDTO>> = vi.fn();
-  update: MockedFunction<(id: string, hive: HiveServiceUpdateDTO) => Promise<[number, HiveServiceRetrievedDTO[]]>> = vi.fn();
+  update: MockedFunction<(id: string, hive: HiveServiceUpdateDTO, locationId?: string) => Promise<[number, HiveServiceRetrievedDTO[]]>> = vi.fn();
   findById: MockedFunction<(hiveId: string, locationId?: string) => Promise<HiveServiceRetrievedDTO | null>> = vi.fn();
   findAllByLocationId: MockedFunction<(locationId: string) => Promise<HiveServiceRetrievedDTO[]>> = vi.fn();
   delete: MockedFunction<(id: string, locationId?: string) => Promise<number>> = vi.fn();
