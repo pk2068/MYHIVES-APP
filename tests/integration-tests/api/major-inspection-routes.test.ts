@@ -30,20 +30,20 @@ let ownerMajorInspectionId = '';
 let ownerSecondMajorInspectionId = '';
 let otherMajorInspectionId = '';
 
-const authorization = (token: string) => ({ Authorization: \`Bearer \${token}\` });
+const authorization = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 const createPrincipal = async (key: keyof typeof principals, roleName: string): Promise<void> => {
   const principal = principals[key];
   const user = await Users.create({
     username: principal.username,
-    email: \`\${principal.username}@myhives.test\`,
+    email: `${principal.username}@myhives.test`,
     password_hash: 'not-used-by-route-integration-tests',
     is_active: true,
   });
   const role = await Roles.findOne({ where: { role_name: roleName } });
 
   if (!user.user_id || !role?.role_id) {
-    throw new Error(\`Could not create test principal for role "\${roleName}".\`);
+    throw new Error(`Could not create test principal for role "${roleName}".`);
   }
 
   await UserRoles.create({ user_id: user.user_id, role_id: role.role_id });
@@ -59,7 +59,7 @@ const createLocation = async (userId: string, name: string): Promise<string> => 
   const location = await Locations.create({
     user_id: userId,
     name,
-    address: \`\${name} Road 1\`,
+    address: `${name} Road 1`,
     latitude: '46.100000',
     longitude: '15.100000',
     country: 'Slovenia',
@@ -98,7 +98,7 @@ beforeAll(async () => {
 describe('Major inspection routes – access control and CRUD integration', () => {
   it('allows the owner to list major inspections for their own location', async () => {
     const response = await request(app)
-      .get(\`/api/v1/locations/\${ownerLocationId}/major-inspections\`)
+      .get(`/api/v1/locations/${ownerLocationId}/major-inspections`)
       .set(authorization(principals.owner.token));
 
     expect(response.status).toBe(200);
@@ -108,7 +108,7 @@ describe('Major inspection routes – access control and CRUD integration', () =
 
   it('prevents a beekeeper from listing major inspections in another beekeeper location', async () => {
     const response = await request(app)
-      .get(\`/api/v1/locations/\${otherLocationId}/major-inspections\`)
+      .get(`/api/v1/locations/${otherLocationId}/major-inspections`)
       .set(authorization(principals.owner.token));
 
     expect(response.status).toBe(403);
@@ -116,7 +116,7 @@ describe('Major inspection routes – access control and CRUD integration', () =
 
   it('allows a veterinarian to list major inspections across beekeeper locations', async () => {
     const response = await request(app)
-      .get(\`/api/v1/locations/\${otherLocationId}/major-inspections\`)
+      .get(`/api/v1/locations/${otherLocationId}/major-inspections`)
       .set(authorization(principals.vet.token));
 
     expect(response.status).toBe(200);
@@ -126,7 +126,7 @@ describe('Major inspection routes – access control and CRUD integration', () =
 
   it('prevents a spectator from accessing major inspection routes', async () => {
     const response = await request(app)
-      .get(\`/api/v1/locations/\${ownerLocationId}/major-inspections\`)
+      .get(`/api/v1/locations/${ownerLocationId}/major-inspections`)
       .set(authorization(principals.spectator.token));
 
     expect(response.status).toBe(403);
@@ -134,7 +134,7 @@ describe('Major inspection routes – access control and CRUD integration', () =
 
   it('allows the owner to retrieve one of their major inspections by ID', async () => {
     const response = await request(app)
-      .get(\`/api/v1/locations/\${ownerLocationId}/major-inspections/\${ownerMajorInspectionId}\`)
+      .get(`/api/v1/locations/${ownerLocationId}/major-inspections/${ownerMajorInspectionId}`)
       .set(authorization(principals.owner.token));
 
     expect(response.status).toBe(200);
@@ -143,7 +143,7 @@ describe('Major inspection routes – access control and CRUD integration', () =
 
   it('allows a veterinarian to retrieve another beekeeper major inspection by ID', async () => {
     const response = await request(app)
-      .get(\`/api/v1/locations/\${otherLocationId}/major-inspections/\${otherMajorInspectionId}\`)
+      .get(`/api/v1/locations/${otherLocationId}/major-inspections/${otherMajorInspectionId}`)
       .set(authorization(principals.vet.token));
 
     expect(response.status).toBe(200);
@@ -152,7 +152,7 @@ describe('Major inspection routes – access control and CRUD integration', () =
 
   it('returns 404 when an administrator uses a location ID that does not contain the requested major inspection', async () => {
     const response = await request(app)
-      .get(\`/api/v1/locations/\${otherLocationId}/major-inspections/\${ownerMajorInspectionId}\`)
+      .get(`/api/v1/locations/${otherLocationId}/major-inspections/${ownerMajorInspectionId}`)
       .set(authorization(principals.admin.token));
 
     expect(response.status).toBe(404);
@@ -160,7 +160,7 @@ describe('Major inspection routes – access control and CRUD integration', () =
 
   it('allows a beekeeper to create a major inspection for their own location', async () => {
     const response = await request(app)
-      .post(\`/api/v1/locations/\${ownerLocationId}/major-inspections\`)
+      .post(`/api/v1/locations/${ownerLocationId}/major-inspections`)
       .set(authorization(principals.owner.token))
       .send({ inspection_date: '2026-06-01', general_notes: 'Created through integration test' });
 
@@ -173,7 +173,7 @@ describe('Major inspection routes – access control and CRUD integration', () =
 
   it('prevents a beekeeper from creating a major inspection for another beekeeper location', async () => {
     const response = await request(app)
-      .post(\`/api/v1/locations/\${otherLocationId}/major-inspections\`)
+      .post(`/api/v1/locations/${otherLocationId}/major-inspections`)
       .set(authorization(principals.owner.token))
       .send({ inspection_date: '2026-06-02', general_notes: 'Must not be created' });
 
@@ -182,7 +182,7 @@ describe('Major inspection routes – access control and CRUD integration', () =
 
   it('prevents a veterinarian from creating a major inspection', async () => {
     const response = await request(app)
-      .post(\`/api/v1/locations/\${ownerLocationId}/major-inspections\`)
+      .post(`/api/v1/locations/${ownerLocationId}/major-inspections`)
       .set(authorization(principals.vet.token))
       .send({ inspection_date: '2026-06-03', general_notes: 'Vet must be read-only' });
 
@@ -191,7 +191,7 @@ describe('Major inspection routes – access control and CRUD integration', () =
 
   it('allows a beekeeper to update their own major inspection', async () => {
     const response = await request(app)
-      .put(\`/api/v1/locations/\${ownerLocationId}/major-inspections/\${ownerSecondMajorInspectionId}\`)
+      .put(`/api/v1/locations/${ownerLocationId}/major-inspections/${ownerSecondMajorInspectionId}`)
       .set(authorization(principals.owner.token))
       .send({ general_notes: 'Updated by owner' });
 
@@ -201,7 +201,7 @@ describe('Major inspection routes – access control and CRUD integration', () =
 
   it('prevents a beekeeper from updating another beekeeper major inspection', async () => {
     const response = await request(app)
-      .put(\`/api/v1/locations/\${otherLocationId}/major-inspections/\${otherMajorInspectionId}\`)
+      .put(`/api/v1/locations/${otherLocationId}/major-inspections/${otherMajorInspectionId}`)
       .set(authorization(principals.owner.token))
       .send({ general_notes: 'Unauthorized update' });
 
@@ -210,7 +210,7 @@ describe('Major inspection routes – access control and CRUD integration', () =
 
   it('prevents a veterinarian from updating a major inspection', async () => {
     const response = await request(app)
-      .put(\`/api/v1/locations/\${otherLocationId}/major-inspections/\${otherMajorInspectionId}\`)
+      .put(`/api/v1/locations/${otherLocationId}/major-inspections/${otherMajorInspectionId}`)
       .set(authorization(principals.vet.token))
       .send({ general_notes: 'Vet must not update' });
 
@@ -219,7 +219,7 @@ describe('Major inspection routes – access control and CRUD integration', () =
 
   it('allows an administrator to update another beekeeper major inspection', async () => {
     const response = await request(app)
-      .put(\`/api/v1/locations/\${otherLocationId}/major-inspections/\${otherMajorInspectionId}\`)
+      .put(`/api/v1/locations/${otherLocationId}/major-inspections/${otherMajorInspectionId}`)
       .set(authorization(principals.admin.token))
       .send({ general_notes: 'Updated by administrator' });
 
@@ -230,7 +230,7 @@ describe('Major inspection routes – access control and CRUD integration', () =
   it('allows an owner to delete their own major inspection', async () => {
     const disposableId = await createMajorInspection(ownerLocationId, '2026-06-04', 'Inspection to delete');
     const response = await request(app)
-      .delete(\`/api/v1/locations/\${ownerLocationId}/major-inspections/\${disposableId}\`)
+      .delete(`/api/v1/locations/${ownerLocationId}/major-inspections/${disposableId}`)
       .set(authorization(principals.owner.token));
 
     expect(response.status).toBe(200);
@@ -240,7 +240,7 @@ describe('Major inspection routes – access control and CRUD integration', () =
   it('allows an administrator to delete another beekeeper major inspection', async () => {
     const disposableId = await createMajorInspection(otherLocationId, '2026-06-05', 'Admin deletion target');
     const response = await request(app)
-      .delete(\`/api/v1/locations/\${otherLocationId}/major-inspections/\${disposableId}\`)
+      .delete(`/api/v1/locations/${otherLocationId}/major-inspections/${disposableId}`)
       .set(authorization(principals.admin.token));
 
     expect(response.status).toBe(200);
@@ -249,7 +249,7 @@ describe('Major inspection routes – access control and CRUD integration', () =
 
   it('prevents a veterinarian from deleting a major inspection', async () => {
     const response = await request(app)
-      .delete(\`/api/v1/locations/\${otherLocationId}/major-inspections/\${otherMajorInspectionId}\`)
+      .delete(`/api/v1/locations/${otherLocationId}/major-inspections/${otherMajorInspectionId}`)
       .set(authorization(principals.vet.token));
 
     expect(response.status).toBe(403);
