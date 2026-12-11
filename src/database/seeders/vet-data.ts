@@ -13,13 +13,9 @@ export const seedVetUser = async () => {
     const rawPassword = process.env.INITIAL_VET_PASSWORD || 'VetPassword123!';
     const vetUsername = process.env.INITIAL_VET_USERNAME || 'Veterinarian';
 
-    console.log('Vet user credentials:', {
-      email: adminEmail,
-      username: vetUsername,
-      password: rawPassword,
-    });
+    // Never log credentials, even when running a local seeder.
 
-    // 2. Ensure the "Vets" role exists
+    // 2. Ensure the canonical vet role exists
     let [vetRole] = await Roles.findOrCreate({
       where: { role_name: 'vet' },
       defaults: { role_name: 'vet', description: 'Veterinarian with global read-only access', is_active: true },
@@ -39,13 +35,13 @@ export const seedVetUser = async () => {
 
     // 5. Create the Admin User
     const newVet = await Users.create({
-      username: adminUsername,
+      username: vetUsername,
       email: adminEmail,
       password_hash: hashedPassword,
       is_active: true,
     });
 
-    // 6. Associate User with Vets Role
+    // 6. Associate User with the vet role
     console.log('Associating vet user with Vets role...');
     await UserRoles.create({
       user_id: newVet.user_id!,
