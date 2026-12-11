@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import app from '../../../src/appExpressInstance.js';
 import { sequelizeInstance } from '#database/connect.js';
-import { seedInitialData } from '#database/seeders/initial-data.js';
+import { seedInitialData, seedRolesData } from '#database/seeders/initial-data.js';
 import { Users } from '#database/models-ts/users.js';
 import { Roles } from '#database/models-ts/roles.js';
 import { UserRoles } from '#database/models-ts/user-roles.js';
@@ -25,6 +25,7 @@ const principals: Record<'owner' | 'other' | 'admin' | 'vet' | 'spectator', Test
 
 let ownerLocationId = '';
 let otherLocationId = '';
+let vetRoleBackfilledForExistingRoleTable = false;
 
 const authorization = (token: string) => ({ Authorization: `Bearer ${token}` });
 
@@ -72,6 +73,12 @@ beforeAll(async () => {
   await sequelizeInstance.sync({ force: true });
   await seedInitialData();
 
+  // Simulate an existing database whose roles table is already populated but
+  // lacks the canonical vet role. The seeder must backfill it independently.
+  await Roles.destroy({ where: { role_name: 'vet' } });
+  await seedRolesData();
+  vetRoleBackfilledForExistingRoleTable = Boolean(await Roles.findOne({ where: { role_name: 'vet' } }));
+
   await createPrincipal('owner', 'user');
   await createPrincipal('other', 'user');
   await createPrincipal('admin', 'admin');
@@ -83,6 +90,11 @@ beforeAll(async () => {
 });
 
 describe('Location routes – public summaries, ownership and CRUD integration', () => {
+  it('backfills the canonical vet role when the roles table is not empty', async () => {
+    expect(vetRoleBackfilledForExistingRoleTable).toBe(true);
+    expect(await Roles.findOne({ where: { role_name: 'vets' } })).toBeNull();
+  });
+
   it('returns 401 when an unauthenticated request tries to list locations', async () => {
     const response = await request(app).get('/api/v1/locations');
     expect(response.status).toBe(401);
