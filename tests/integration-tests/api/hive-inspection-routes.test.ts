@@ -41,20 +41,20 @@ let otherHiveInspectionId = '';
 let colonyHealthStatusId = 0;
 let queenStatusId = 0;
 
-const authorization = (token: string) => ({ Authorization: \`Bearer \${token}\` });
+const authorization = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 const createPrincipal = async (key: keyof typeof principals, roleName: string): Promise<void> => {
   const principal = principals[key];
   const user = await Users.create({
     username: principal.username,
-    email: \`\${principal.username}@myhives.test\`,
+    email: `${principal.username}@myhives.test`,
     password_hash: 'not-used-by-route-integration-tests',
     is_active: true,
   });
   const role = await Roles.findOne({ where: { role_name: roleName } });
 
   if (!user.user_id || !role?.role_id) {
-    throw new Error(\`Could not create test principal for role "\${roleName}".\`);
+    throw new Error(`Could not create test principal for role "${roleName}".`);
   }
 
   await UserRoles.create({ user_id: user.user_id, role_id: role.role_id });
@@ -70,7 +70,7 @@ const createLocation = async (userId: string, name: string): Promise<string> => 
   const location = await Locations.create({
     user_id: userId,
     name,
-    address: \`\${name} Road 1\`,
+    address: `${name} Road 1`,
     latitude: '46.100000',
     longitude: '15.100000',
     country: 'Slovenia',
@@ -83,7 +83,7 @@ const createHive = async (locationId: string, name: string): Promise<string> => 
   const hive = await Hives.create({
     location_id: locationId,
     hive_name: name,
-    description: \`\${name} integration-test hive\`,
+    description: `${name} integration-test hive`,
     is_active: true,
   });
   return hive.hive_id!;
@@ -118,7 +118,7 @@ const createHiveInspection = async (
 };
 
 const hiveInspectionsUrl = (locationId: string, majorInspectionId: string): string =>
-  \`/api/v1/locations/\${locationId}/major-inspections/\${majorInspectionId}/hive-inspections\`;
+  `/api/v1/locations/${locationId}/major-inspections/${majorInspectionId}/hive-inspections`;
 
 beforeAll(async () => {
   await sequelizeInstance.sync({ force: true });
@@ -192,7 +192,7 @@ describe('Hive inspection routes – CRUD, role access and IDOR protection', () 
 
   it('allows an owner to retrieve one of their hive inspections by ID', async () => {
     const response = await request(app)
-      .get(\`\${hiveInspectionsUrl(ownerLocationId, ownerMajorInspectionId)}/\${ownerHiveInspectionId}\`)
+      .get(`${hiveInspectionsUrl(ownerLocationId, ownerMajorInspectionId)}/${ownerHiveInspectionId}`)
       .set(authorization(principals.owner.token));
 
     expect(response.status).toBe(200);
@@ -201,7 +201,7 @@ describe('Hive inspection routes – CRUD, role access and IDOR protection', () 
 
   it('allows a veterinarian to retrieve another beekeeper hive inspection by ID', async () => {
     const response = await request(app)
-      .get(\`\${hiveInspectionsUrl(otherLocationId, otherMajorInspectionId)}/\${otherHiveInspectionId}\`)
+      .get(`${hiveInspectionsUrl(otherLocationId, otherMajorInspectionId)}/${otherHiveInspectionId}`)
       .set(authorization(principals.vet.token));
 
     expect(response.status).toBe(200);
@@ -210,7 +210,7 @@ describe('Hive inspection routes – CRUD, role access and IDOR protection', () 
 
   it('blocks an owner from retrieving an inspection through a different major inspection ID', async () => {
     const response = await request(app)
-      .get(\`\${hiveInspectionsUrl(ownerLocationId, ownerSecondMajorInspectionId)}/\${ownerHiveInspectionId}\`)
+      .get(`${hiveInspectionsUrl(ownerLocationId, ownerSecondMajorInspectionId)}/${ownerHiveInspectionId}`)
       .set(authorization(principals.owner.token));
 
     expect(response.status).toBe(403);
@@ -218,7 +218,7 @@ describe('Hive inspection routes – CRUD, role access and IDOR protection', () 
 
   it('returns 404 when an administrator uses a mismatched major inspection ID in the URL', async () => {
     const response = await request(app)
-      .get(\`\${hiveInspectionsUrl(ownerLocationId, ownerSecondMajorInspectionId)}/\${ownerHiveInspectionId}\`)
+      .get(`${hiveInspectionsUrl(ownerLocationId, ownerSecondMajorInspectionId)}/${ownerHiveInspectionId}`)
       .set(authorization(principals.admin.token));
 
     expect(response.status).toBe(404);
@@ -285,7 +285,7 @@ describe('Hive inspection routes – CRUD, role access and IDOR protection', () 
 
   it('allows an owner to update their own hive inspection', async () => {
     const response = await request(app)
-      .put(\`\${hiveInspectionsUrl(ownerLocationId, ownerMajorInspectionId)}/\${ownerHiveInspectionId}\`)
+      .put(`${hiveInspectionsUrl(ownerLocationId, ownerMajorInspectionId)}/${ownerHiveInspectionId}`)
       .set(authorization(principals.owner.token))
       .send({ other_notes: 'Updated by owner through API' });
 
@@ -295,7 +295,7 @@ describe('Hive inspection routes – CRUD, role access and IDOR protection', () 
 
   it('prevents an owner from updating another beekeeper hive inspection', async () => {
     const response = await request(app)
-      .put(\`\${hiveInspectionsUrl(otherLocationId, otherMajorInspectionId)}/\${otherHiveInspectionId}\`)
+      .put(`${hiveInspectionsUrl(otherLocationId, otherMajorInspectionId)}/${otherHiveInspectionId}`)
       .set(authorization(principals.owner.token))
       .send({ other_notes: 'Unauthorized update' });
 
@@ -304,7 +304,7 @@ describe('Hive inspection routes – CRUD, role access and IDOR protection', () 
 
   it('prevents a veterinarian from updating a hive inspection', async () => {
     const response = await request(app)
-      .put(\`\${hiveInspectionsUrl(otherLocationId, otherMajorInspectionId)}/\${otherHiveInspectionId}\`)
+      .put(`${hiveInspectionsUrl(otherLocationId, otherMajorInspectionId)}/${otherHiveInspectionId}`)
       .set(authorization(principals.vet.token))
       .send({ other_notes: 'Vet must be read-only' });
 
@@ -313,7 +313,7 @@ describe('Hive inspection routes – CRUD, role access and IDOR protection', () 
 
   it('returns 404 when an owner tries to delete an inspection using a different hive ID', async () => {
     const response = await request(app)
-      .delete(\`\${hiveInspectionsUrl(ownerLocationId, ownerMajorInspectionId)}/\${ownerHiveInspectionId}\`)
+      .delete(`${hiveInspectionsUrl(ownerLocationId, ownerMajorInspectionId)}/${ownerHiveInspectionId}`)
       .query({ hiveId: ownerSecondHiveId })
       .set(authorization(principals.owner.token));
 
@@ -323,7 +323,7 @@ describe('Hive inspection routes – CRUD, role access and IDOR protection', () 
 
   it('allows an owner to delete their own hive inspection', async () => {
     const response = await request(app)
-      .delete(\`\${hiveInspectionsUrl(ownerLocationId, ownerMajorInspectionId)}/\${ownerHiveInspectionId}\`)
+      .delete(`${hiveInspectionsUrl(ownerLocationId, ownerMajorInspectionId)}/${ownerHiveInspectionId}`)
       .set(authorization(principals.owner.token));
 
     expect(response.status).toBe(204);
@@ -332,7 +332,7 @@ describe('Hive inspection routes – CRUD, role access and IDOR protection', () 
 
   it('prevents a veterinarian from deleting a hive inspection', async () => {
     const response = await request(app)
-      .delete(\`\${hiveInspectionsUrl(otherLocationId, otherMajorInspectionId)}/\${otherHiveInspectionId}\`)
+      .delete(`${hiveInspectionsUrl(otherLocationId, otherMajorInspectionId)}/${otherHiveInspectionId}`)
       .set(authorization(principals.vet.token));
 
     expect(response.status).toBe(403);
@@ -341,7 +341,7 @@ describe('Hive inspection routes – CRUD, role access and IDOR protection', () 
 
   it('allows an administrator to delete another beekeeper hive inspection', async () => {
     const response = await request(app)
-      .delete(\`\${hiveInspectionsUrl(otherLocationId, otherMajorInspectionId)}/\${otherHiveInspectionId}\`)
+      .delete(`${hiveInspectionsUrl(otherLocationId, otherMajorInspectionId)}/${otherHiveInspectionId}`)
       .set(authorization(principals.admin.token));
 
     expect(response.status).toBe(204);
