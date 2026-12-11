@@ -52,17 +52,20 @@ const createPrincipal = async (key: keyof typeof principals, roleName: string): 
     is_active: true,
   });
 
-  const role = await Roles.findOne({ where: { role_name: roleName } });
-  if (!role?.role_id || !user.user_id) {
-    throw new Error(`Missing test role or user ID for role "${roleName}".`);
+  const roleNames = roleName === 'vet' ? ['user', 'vet'] : [roleName];
+  const roles = await Roles.findAll({ where: { role_name: roleNames } });
+  if (!user.user_id || roles.length !== roleNames.length) {
+    throw new Error(`Missing test roles or user ID for role set "${roleNames.join(',')}".`);
   }
 
-  await UserRoles.create({ user_id: user.user_id, role_id: role.role_id });
+  await UserRoles.bulkCreate(
+    roles.map((role) => ({ user_id: user.user_id!, role_id: role.role_id! }))
+  );
   principal.id = user.user_id;
   principal.token = generateToken({
     userId: user.user_id,
     username: user.username,
-    roles: roleName,
+    roles: roleNames.join(','),
   });
 };
 
