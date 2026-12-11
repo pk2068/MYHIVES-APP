@@ -21,34 +21,23 @@ export const seedVetUser = async () => {
       defaults: { role_name: 'vet', description: 'Veterinarian with global read-only access', is_active: true },
     });
 
-    // 3. Check if the vet user already exists
+    // 3. Reuse an existing vet account or create one.
     const existingVet = await Users.findOne({ where: { email: adminEmail } });
-
-    if (existingVet) {
-      console.log('ℹ️ Vet user already exists. Skipping seed.');
-      return;
-    }
-
-    // 4. Hash the password
-    const saltRounds = 10;
-    const hashedPassword = await bcrypt.hash(rawPassword, saltRounds);
-
-    // 5. Create the Admin User
-    const newVet = await Users.create({
+    const vetUser = existingVet ?? await Users.create({
       username: vetUsername,
       email: adminEmail,
-      password_hash: hashedPassword,
+      password_hash: await bcrypt.hash(rawPassword, 10),
       is_active: true,
     });
 
-    // 6. Associate User with the vet role
-    console.log('Associating vet user with Vets role...');
-    await UserRoles.create({
-      user_id: newVet.user_id!,
-      role_id: vetRole.role_id!,
+    // Always ensure the account has the canonical role, including older accounts
+    // that may have been created while the role was named 'Vets2' or 'vets'.
+    await UserRoles.findOrCreate({
+      where: { user_id: vetUser.user_id!, role_id: vetRole.role_id! },
+      defaults: { user_id: vetUser.user_id!, role_id: vetRole.role_id! },
     });
 
-    console.log(`✅ Default vet user successfully created: ${adminEmail}`);
+    console.log(`✅ Vet account is linked to the canonical vet role: ${adminEmail}`);
   } catch (error) {
     console.error('❌ Error seeding initial vet user:', error);
   }
