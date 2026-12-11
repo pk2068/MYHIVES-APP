@@ -11,25 +11,25 @@ export const seedVetUser = async () => {
     // 1. Get credentials from environment variables (with fallback defaults)
     const adminEmail = process.env.INITIAL_VET_EMAIL || 'vet@beehive.com';
     const rawPassword = process.env.INITIAL_VET_PASSWORD || 'VetPassword123!';
-    const adminUsername = process.env.INITIAL_VET_USERNAME || 'Veterenian';
+    const vetUsername = process.env.INITIAL_VET_USERNAME || 'Veterinarian';
 
     console.log('Vet user credentials:', {
       email: adminEmail,
-      username: adminUsername,
+      username: vetUsername,
       password: rawPassword,
     });
 
     // 2. Ensure the "Vets" role exists
     let [vetRole] = await Roles.findOrCreate({
-      where: { role_name: 'Vets2' },
-      defaults: { role_name: 'Vets2', description: 'Veterinarian2 with full access', is_active: true },
+      where: { role_name: 'vet' },
+      defaults: { role_name: 'vet', description: 'Veterinarian with global read-only access', is_active: true },
     });
 
     // 3. Check if the vet user already exists
     const existingVet = await Users.findOne({ where: { email: adminEmail } });
 
     if (existingVet) {
-      console.log('ℹ️ Vet2 user already exists. Skipping seed.');
+      console.log('ℹ️ Vet user already exists. Skipping seed.');
       return;
     }
 
