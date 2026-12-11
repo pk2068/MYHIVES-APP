@@ -31,7 +31,7 @@ export const seedVetUser = async () => {
     });
 
     // Always ensure the account has the canonical role, including older accounts
-    // that may have been created while the role was named 'Vets2' or 'vets'.
+    // that may have been created with a non-canonical role name.
     await UserRoles.findOrCreate({
       where: { user_id: vetUser.user_id!, role_id: vetRole.role_id! },
       defaults: { user_id: vetUser.user_id!, role_id: vetRole.role_id! },
