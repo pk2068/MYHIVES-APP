@@ -351,7 +351,8 @@ describe('Hive routes – integration and ownership boundaries', () => {
     expect(await Hives.count({ where: { location_id: disposableLocation.location_id } })).toBe(0);
     expect(await Hives.count({ where: { location_id: ownerLocationId } })).toBe(2);
     expect(await Hives.count({ where: { location_id: otherLocationId } })).toBe(1);
-  });});
+  });
+});
 
 describe('Major inspection and hive inspection routes – access and IDOR protection', () => {
   it('allows a beekeeper to list major inspections for their own location', async () => {
