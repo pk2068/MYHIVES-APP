@@ -9,23 +9,23 @@ export const seedVetUser = async () => {
   console.log('🌱 Checking for existing vet user and role...');
   try {
     // 1. Get credentials from environment variables (with fallback defaults)
-    const adminEmail = process.env.INITIAL_VET_EMAIL || 'vet@beehive.com';
+    const vetEmail = process.env.INITIAL_VET_EMAIL || 'vet@beehive.com';
     const rawPassword = process.env.INITIAL_VET_PASSWORD || 'VetPassword123!';
     const vetUsername = process.env.INITIAL_VET_USERNAME || 'Veterinarian';
 
     // Never log credentials, even when running a local seeder.
 
     // 2. Ensure the canonical vet role exists
-    let [vetRole] = await Roles.findOrCreate({
+    const [vetRole] = await Roles.findOrCreate({
       where: { role_name: 'vet' },
       defaults: { role_name: 'vet', description: 'Veterinarian with global read-only access', is_active: true },
     });
 
     // 3. Reuse an existing vet account or create one.
-    const existingVet = await Users.findOne({ where: { email: adminEmail } });
+    const existingVet = await Users.findOne({ where: { email: vetEmail } });
     const vetUser = existingVet ?? await Users.create({
       username: vetUsername,
-      email: adminEmail,
+      email: vetEmail,
       password_hash: await bcrypt.hash(rawPassword, 10),
       is_active: true,
     });
@@ -37,7 +37,7 @@ export const seedVetUser = async () => {
       defaults: { user_id: vetUser.user_id!, role_id: vetRole.role_id! },
     });
 
-    console.log(`✅ Vet account is linked to the canonical vet role: ${adminEmail}`);
+    console.log(`✅ Vet account is linked to the canonical vet role: ${vetEmail}`);
   } catch (error) {
     console.error('❌ Error seeding initial vet user:', error);
   }
