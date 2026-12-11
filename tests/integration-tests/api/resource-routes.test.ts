@@ -435,6 +435,30 @@ describe('Major inspection and hive inspection routes – access and IDOR protec
     expect(response.status).toBe(403);
   });
 
+  it('prevents an admin from reading hive history through a location that does not contain the hive', async () => {
+    const response = await request(app)
+      .get(`/api/v1/locations/${otherLocationId}/hives/${ownerHiveId}/inspections`)
+      .set(authorization(principals.admin.token));
+
+    expect(response.status).toBe(404);
+  });
+
+  it('prevents a beekeeper from attaching another beekeeper hive to their major inspection', async () => {
+    const response = await request(app)
+      .post(`/api/v1/locations/${ownerLocationId}/major-inspections/${ownerMajorInspectionId}/hive-inspections`)
+      .set(authorization(principals.owner.token))
+      .send({
+        hive_id: otherHiveId,
+        inspection_time: '14:00',
+        colony_health_status_id: 1,
+        queen_status_id: 1,
+        num_chambers: 2,
+        brood_chambers_count: 1,
+        supers_count: 1,
+      });
+
+    expect(response.status).toBe(404);
+  });
   it('allows a vet to read another beekeeper hive inspection history', async () => {
     const response = await request(app)
       .get(`/api/v1/locations/${otherLocationId}/hives/${otherHiveId}/inspections`)
