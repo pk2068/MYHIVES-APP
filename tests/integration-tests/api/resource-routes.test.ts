@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { sequelizeInstance } from '#database/connect.js';
-import app from '#appExpressInstance.js';
+import app from '../../../src/appExpressInstance.js';
 import { seedInitialData } from '#database/seeders/initial-data.js';
 import { Users } from '#database/models-ts/users.js';
 import { Roles } from '#database/models-ts/roles.js';
