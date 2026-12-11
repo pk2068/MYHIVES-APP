@@ -124,7 +124,7 @@ export class HiveController {
 
   public deleteAllHives = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const location_id: string = req.params.location_id as string;
+      const location_id: string = req.params.locationId as string;
 
       const deleted = await this._hiveService.deleteAllHives(location_id);
       if (!deleted) {
