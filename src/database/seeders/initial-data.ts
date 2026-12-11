@@ -6,17 +6,24 @@ import { Queen_cell_statuses } from '../models-ts/queen-cell-statuses.js';
 import { Varroa_treatments } from '../models-ts/varroa-treatments.js';
 
 export const seedRolesData = async () => {
-  const rolesCount = await Roles.count();
-  if (rolesCount === 0) {
-    // 1. Seed Roles
+  // Seed each canonical role independently so existing databases also receive
+  // newly introduced roles without requiring an empty roles table.
+  const roleDefinitions = [
+    { role_name: 'admin', description: 'System Administrator with full access', is_active: true },
+    { role_name: 'user', description: 'Standard user managing their own apiary resources', is_active: true },
+    {
+      role_name: 'spectator',
+      description: 'Read-only access to public location summaries and active hive counts',
+      is_active: true,
+    },
+    { role_name: 'vet', description: 'Veterinarian with global read-only access', is_active: true },
+  ] as const;
 
-    await Roles.bulkCreate([
-      { role_name: 'admin', description: 'System Administrator with full access', is_active: true },
-      { role_name: 'user', description: 'Standard user managing apiaries his own resources', is_active: true },
-      { role_name: 'spectator', description: 'Read-only access about which user works on which location with how many hives', is_active: true },
-      { role_name: 'vets', description: 'Veterinarian with full read-only access', is_active: true },
-    ]);
-    console.log('  └─ Roles seeded.');
+  for (const role of roleDefinitions) {
+    await Roles.findOrCreate({
+      where: { role_name: role.role_name },
+      defaults: { ...role },
+    });
   }
 };
 
