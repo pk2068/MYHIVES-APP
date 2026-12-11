@@ -328,15 +328,30 @@ describe('Hive routes – integration and ownership boundaries', () => {
   });
 
   it('allows an admin to delete all hives in the requested location only', async () => {
+    const disposableLocation = await Locations.create({
+      user_id: principals.owner.id,
+      name: 'Disposable apiary',
+      address: 'Disposable Road 30',
+      latitude: '46.300000',
+      longitude: '15.300000',
+      is_active: true,
+    });
+    await Hives.create({
+      location_id: disposableLocation.location_id!,
+      hive_name: 'DISPOSABLE-01',
+      description: 'Hive used only for the delete-all route test',
+      is_active: true,
+    });
+
     const response = await request(app)
-      .delete(`/api/v1/locations/${ownerLocationId}/hives`)
+      .delete(`/api/v1/locations/${disposableLocation.location_id}/hives`)
       .set(authorization(principals.admin.token));
 
     expect(response.status).toBe(200);
-    expect(await Hives.count({ where: { location_id: ownerLocationId } })).toBe(0);
+    expect(await Hives.count({ where: { location_id: disposableLocation.location_id } })).toBe(0);
+    expect(await Hives.count({ where: { location_id: ownerLocationId } })).toBe(2);
     expect(await Hives.count({ where: { location_id: otherLocationId } })).toBe(1);
-  });
-});
+  });});
 
 describe('Major inspection and hive inspection routes – access and IDOR protection', () => {
   it('allows a beekeeper to list major inspections for their own location', async () => {
