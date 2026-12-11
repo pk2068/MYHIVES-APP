@@ -29,20 +29,20 @@ let otherLocationId = '';
 let ownerHiveId = '';
 let otherHiveId = '';
 
-const authorization = (token: string) => ({ Authorization: \`Bearer \${token}\` });
+const authorization = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 const createPrincipal = async (key: keyof typeof principals, roleName: string): Promise<void> => {
   const principal = principals[key];
   const user = await Users.create({
     username: principal.username,
-    email: \`\${principal.username}@myhives.test\`,
+    email: `${principal.username}@myhives.test`,
     password_hash: 'not-used-by-route-integration-tests',
     is_active: true,
   });
   const role = await Roles.findOne({ where: { role_name: roleName } });
 
   if (!user.user_id || !role?.role_id) {
-    throw new Error(\`Could not create test principal for role "\${roleName}".\`);
+    throw new Error(`Could not create test principal for role "${roleName}".`);
   }
 
   await UserRoles.create({ user_id: user.user_id, role_id: role.role_id });
@@ -58,7 +58,7 @@ const createLocation = async (userId: string, name: string): Promise<string> => 
   const location = await Locations.create({
     user_id: userId,
     name,
-    address: \`\${name} Road 1\`,
+    address: `${name} Road 1`,
     latitude: '46.100000',
     longitude: '15.100000',
     country: 'Slovenia',
@@ -71,13 +71,13 @@ const createHive = async (locationId: string, hiveName: string): Promise<string>
   const hive = await Hives.create({
     location_id: locationId,
     hive_name: hiveName,
-    description: \`\${hiveName} integration-test hive\`,
+    description: `${hiveName} integration-test hive`,
     is_active: true,
   });
   return hive.hive_id!;
 };
 
-const hivesUrl = (locationId: string): string => \`/api/v1/locations/\${locationId}/hives\`;
+const hivesUrl = (locationId: string): string => `/api/v1/locations/${locationId}/hives`;
 
 beforeAll(async () => {
   await sequelizeInstance.sync({ force: true });
@@ -133,7 +133,7 @@ describe('Hive routes – CRUD and ownership integration', () => {
 
   it('allows an owner to retrieve one of their hives by ID', async () => {
     const response = await request(app)
-      .get(\`\${hivesUrl(ownerLocationId)}/\${ownerHiveId}\`)
+      .get(`${hivesUrl(ownerLocationId)}/${ownerHiveId}`)
       .set(authorization(principals.owner.token));
 
     expect(response.status).toBe(200);
@@ -142,7 +142,7 @@ describe('Hive routes – CRUD and ownership integration', () => {
 
   it('returns 404 when a hive ID does not belong to the location in the URL', async () => {
     const response = await request(app)
-      .get(\`\${hivesUrl(ownerLocationId)}/\${otherHiveId}\`)
+      .get(`${hivesUrl(ownerLocationId)}/${otherHiveId}`)
       .set(authorization(principals.owner.token));
 
     expect(response.status).toBe(404);
@@ -180,7 +180,7 @@ describe('Hive routes – CRUD and ownership integration', () => {
 
   it('allows an owner to update their own hive', async () => {
     const response = await request(app)
-      .put(\`\${hivesUrl(ownerLocationId)}/\${ownerHiveId}\`)
+      .put(`${hivesUrl(ownerLocationId)}/${ownerHiveId}`)
       .set(authorization(principals.owner.token))
       .send({ description: 'Updated by owner' });
 
@@ -190,7 +190,7 @@ describe('Hive routes – CRUD and ownership integration', () => {
 
   it('prevents an owner from updating a hive in another beekeeper location', async () => {
     const response = await request(app)
-      .put(\`\${hivesUrl(otherLocationId)}/\${otherHiveId}\`)
+      .put(`${hivesUrl(otherLocationId)}/${otherHiveId}`)
       .set(authorization(principals.owner.token))
       .send({ description: 'Unauthorized update' });
 
@@ -199,7 +199,7 @@ describe('Hive routes – CRUD and ownership integration', () => {
 
   it('prevents a veterinarian from updating a hive', async () => {
     const response = await request(app)
-      .put(\`\${hivesUrl(otherLocationId)}/\${otherHiveId}\`)
+      .put(`${hivesUrl(otherLocationId)}/${otherHiveId}`)
       .set(authorization(principals.vet.token))
       .send({ description: 'Vet must be read-only' });
 
@@ -209,7 +209,7 @@ describe('Hive routes – CRUD and ownership integration', () => {
   it('allows an owner to delete their own hive', async () => {
     const disposableHiveId = await createHive(ownerLocationId, 'OWNER-DELETE-ME');
     const response = await request(app)
-      .delete(\`\${hivesUrl(ownerLocationId)}/\${disposableHiveId}\`)
+      .delete(`${hivesUrl(ownerLocationId)}/${disposableHiveId}`)
       .set(authorization(principals.owner.token));
 
     expect(response.status).toBe(200);
@@ -218,7 +218,7 @@ describe('Hive routes – CRUD and ownership integration', () => {
 
   it('prevents an owner from deleting another beekeeper hive', async () => {
     const response = await request(app)
-      .delete(\`\${hivesUrl(otherLocationId)}/\${otherHiveId}\`)
+      .delete(`${hivesUrl(otherLocationId)}/${otherHiveId}`)
       .set(authorization(principals.owner.token));
 
     expect(response.status).toBe(403);
@@ -227,7 +227,7 @@ describe('Hive routes – CRUD and ownership integration', () => {
 
   it('prevents a veterinarian from deleting a hive', async () => {
     const response = await request(app)
-      .delete(\`\${hivesUrl(otherLocationId)}/\${otherHiveId}\`)
+      .delete(`${hivesUrl(otherLocationId)}/${otherHiveId}`)
       .set(authorization(principals.vet.token));
 
     expect(response.status).toBe(403);
@@ -236,7 +236,7 @@ describe('Hive routes – CRUD and ownership integration', () => {
 
   it('allows an administrator to update a hive owned by another beekeeper', async () => {
     const response = await request(app)
-      .put(\`\${hivesUrl(otherLocationId)}/\${otherHiveId}\`)
+      .put(`${hivesUrl(otherLocationId)}/${otherHiveId}`)
       .set(authorization(principals.admin.token))
       .send({ description: 'Updated by administrator' });
 
