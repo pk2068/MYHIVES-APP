@@ -7,6 +7,7 @@ import { Users } from '#database/models-ts/users.js';
 import { Roles } from '#database/models-ts/roles.js';
 import { UserRoles } from '#database/models-ts/user-roles.js';
 import { generateToken } from '#utils/jwt.js';
+import config from '#config/index.js';
 
 // 1. Get credentials from environment variables (with fallback defaults)
 const adminEmail = process.env.INITIAL_ADMIN_EMAIL || 'admin@beehive.com';
@@ -116,6 +117,14 @@ describe('Admin Routes Integration Tests (/api/v1/admin)', () => {
       expect(res.status).toBe(403);
     });
 
+    it('rejects a role assignment when role_id is missing', async () => {
+      const res = await request(app).post('/api/v1/admin/user-roles')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ user_id: targetUserId });
+
+      expect(res.status).toBe(400);
+    });
+
     it('T3 : should allow an admin to successfully post/link a user to a role', async () => {
       const res = await request(app).post('/api/v1/admin/user-roles').set('Authorization', `Bearer ${adminToken}`).send({ user_id: targetUserId, role_id: testRoleId });
 
@@ -148,6 +157,30 @@ describe('Admin Routes Integration Tests (/api/v1/admin)', () => {
         where: { user_id: targetUserId, role_id: testRoleId },
       });
       expect(record).toBeNull();
+    });
+  });
+
+  describe('GET /api/v1/admin/users/:user_id', () => {
+    it('returns the requested user details without exposing the password hash', async () => {
+      const res = await request(app).get(`/api/v1/admin/users/${targetUserId}`)
+        .set('Authorization', `Bearer ${adminToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.user_id).toBe(targetUserId);
+      expect(res.body.data).not.toHaveProperty('password_hash');
+    });
+  });
+
+  describe('CORS preflight', () => {
+    it('allows PATCH for the metadata status endpoint', async () => {
+      const res = await request(app).options('/api/v1/metadata/queen_statuses/1/status')
+        .set('Origin', config.frontendUrl)
+        .set('Access-Control-Request-Method', 'PATCH');
+
+      expect(res.status).toBe(204);
+      expect(res.headers['access-control-allow-origin']).toBe(config.frontendUrl);
+      expect(res.headers['access-control-allow-methods']).toContain('PATCH');
     });
   });
 });
