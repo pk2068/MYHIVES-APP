@@ -32,7 +32,7 @@ export class Hives extends Model<hivesAttributes, hivesAttributes> implements hi
   declare public location_id: string;
 
   @BelongsTo(() => Locations) // This establishes the BelongsTo relationship with locations
-  location?: Locations; // Property to hold the associated location
+  declare public location?: Locations; // Property to hold the associated location
 
   @Column({
     type: DataType.STRING(255),
