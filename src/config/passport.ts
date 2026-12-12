@@ -16,11 +16,8 @@ passport.use(
       callbackURL: 'http://localhost:3000/api/v1/auth/google-login/callback',
       scope: ['profile', 'email'],
     },
-    async (accessToken, refreshToken, profile, done) => {
+    async (_accessToken, _refreshToken, profile, done) => {
       try {
-        console.log('Google profile received:', profile);
-        console.log('Access Token:', accessToken);
-        console.log('Refresh Token:', refreshToken);
 
         const currentUser: UserRetrievedDTO = await userService.handleGoogleUser({ id: profile.id, emails: profile.emails, displayName: profile.displayName });
         currentUser.username += '= logged in with Google';
