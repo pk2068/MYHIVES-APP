@@ -35,7 +35,9 @@ export const assignUserRoleSchema = Joi.object({
     'string.guid': 'User ID must be a valid UUID',
     'any.required': 'User ID is required',
   }),
-  role_id: Joi.number().integer().positive().optional(), // Used if roleId is passed in body
+  role_id: Joi.number().integer().positive().required().messages({
+    'any.required': 'Role ID is required',
+  }),
 });
 
 /**
