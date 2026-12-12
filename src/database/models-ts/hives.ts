@@ -23,13 +23,13 @@ export class Hives extends Model<hivesAttributes, hivesAttributes> implements hi
     type: DataType.UUID,
     defaultValue: Sequelize.literal('gen_random_uuid()'),
   })
-  hive_id?: string;
+  declare public hive_id?: string;
 
   @ForeignKey(() => Locations) // Indicates that location_id is a foreign key referencing the locations model
   @Column({
     type: DataType.UUID,
   })
-  location_id!: string;
+  declare public location_id: string;
 
   @BelongsTo(() => Locations) // This establishes the BelongsTo relationship with locations
   location?: Locations; // Property to hold the associated location
@@ -37,34 +37,34 @@ export class Hives extends Model<hivesAttributes, hivesAttributes> implements hi
   @Column({
     type: DataType.STRING(255),
   })
-  hive_name!: string;
+  declare public hive_name: string;
 
   @Column({
     allowNull: true,
     type: DataType.STRING,
   })
-  description?: string;
+  declare public description?: string;
 
   @Column({
     allowNull: true,
     type: DataType.BOOLEAN,
     defaultValue: Sequelize.literal('true'),
   })
-  is_active?: boolean;
+  declare public is_active?: boolean;
 
   @Column({
     allowNull: true,
     type: DataType.DATE,
     defaultValue: Sequelize.literal('CURRENT_TIMESTAMP'),
   })
-  created_at?: Date;
+  declare public created_at?: Date;
 
   @Column({
     allowNull: true,
     type: DataType.DATE,
     defaultValue: Sequelize.literal('CURRENT_TIMESTAMP'),
   })
-  updated_at?: Date;
+  declare public updated_at?: Date;
 
   //   // --- Associations for Hive Inspections ---
   //   @HasMany(() => hive_inspections, {
