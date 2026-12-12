@@ -279,11 +279,15 @@ POST /metadata/seed requires an object containing an array for each of the four 
 
 POST /metadata/:category expects an array of lookup items with name and optional id. This operation replaces the category's values; it is not an append-only operation. An empty array is allowed and clears the category.
 
+GET /metadata currently returns every lookup row, including inactive rows. Each returned item contains id and name only; is_active is not included. The service has an active-only query method, but no HTTP route currently exposes it. This means the frontend cannot identify inactive values from the GET response alone.
+
 DELETE /metadata/:category expects a JSON body containing ids, an array of one or more positive integers:
 
     {
       "ids": [1, 2, 3]
     }
+
+This is a hard delete. It can fail when a metadata row is referenced by a foreign key, for example from a hive inspection. PATCH is the safer way to deactivate a value without removing the row, although the current GET response does not expose its is_active state.
 
 PATCH /metadata/:category/:id/status expects:
 
@@ -361,3 +365,4 @@ The integration tests use the separate test Docker Compose configuration and tes
 - The refresh-token endpoint is incomplete and is not usable through the normal login flow. See Authentication.
 - The Google OAuth callback URL is hard-coded to localhost and must be configured for deployment.
 - The API currently has different response envelopes across controllers. The frontend API client should define endpoint-specific response types until the backend response format is standardized.
+- Metadata dropdown support is incomplete: GET /metadata includes inactive rows but does not return is_active, and there is no active-only HTTP endpoint.
