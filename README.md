@@ -33,6 +33,8 @@ The server listens on the configured PORT (3000 by default). The API health chec
 
 Environment values are loaded from .env for normal development and .env.test for integration tests. Configure database connection values, Redis, JWT secrets, frontend origin and OAuth credentials in the appropriate local environment file. Do not commit environment files or credentials.
 
+The source currently contains fallback JWT signing secrets for development and emits a warning when those defaults are used. Set JWT_SECRET and REFRESH_TOKEN_SECRET to independent, strong random values before exposing the API beyond local development. Do not treat the fallback values as secure secrets.
+
 Important environment variables include PORT, FRONTEND_URL, DATABASE_URL or the DB_* settings, REDIS_URL, JWT_SECRET, REFRESH_TOKEN_SECRET, TOKEN_EXPIRY, REFRESH_TOKEN_EXPIRY, GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.
 
 ## Authentication
@@ -54,7 +56,7 @@ All paths in this table are relative to /api/v1.
 
 Registration requires username, email and password. Passwords must contain at least six characters. Registration creates the user but does not log the user in automatically.
 
-A successful local login returns a JSON response containing success, message, token and user. The same access token is also set in an HTTP-only cookie named jwtcookie. The cookie is configured as secure in production and uses the configured token expiry.
+A successful local login returns a JSON response containing success, message, token and user. The same access token is also set in an HTTP-only cookie named jwtcookie. The cookie uses SameSite=Strict, is configured as secure in production and uses the configured token expiry.
 
 ### Bearer token requirement
 
