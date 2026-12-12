@@ -260,7 +260,7 @@ export class AuthController {
 
   public refreshToken = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const refreshToken = req.cookies['refreshToken'] || req.headers['x-refresh-token'];
+      const refreshToken = req.cookies?.['refreshToken'] || req.headers['x-refresh-token'];
       if (!refreshToken) {
         const error = new Error('No refresh token provided.') as CustomError;
         error.statusCode = 401;
