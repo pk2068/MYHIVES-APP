@@ -18,17 +18,17 @@ export class Queen_statuses extends Model<queen_statusesAttributes, queen_status
     type: DataType.INTEGER,
     // defaultValue: Sequelize.literal("nextval('queen_statuses_status_id_seq'::regclass)"),
   })
-  status_id?: number;
+  declare public status_id?: number;
 
   @Column({
     type: DataType.STRING(50),
   })
-  status_name!: string;
+  declare public status_name: string;
 
   @Column({
     type: DataType.BOOLEAN,
     allowNull: false,
     defaultValue: true,
   })
-  is_active!: boolean;
+  declare public is_active: boolean;
 }
