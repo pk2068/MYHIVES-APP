@@ -2,119 +2,202 @@
 
 Node.js / Express 5 / TypeScript REST API for managing beekeeping data: users, apiary locations, hives, major inspections and hive inspections.
 
+This README describes the HTTP API currently implemented in this branch. It distinguishes implemented behavior from known incomplete features so that a frontend client does not depend on unsupported assumptions.
+
 ## Technology
 
 - Runtime: Node.js
 - API: Express 5 with TypeScript
 - Database: PostgreSQL
 - ORM: Sequelize 6 with sequelize-typescript models
-- Authentication: JWT bearer token, bcrypt password hashing and Redis token blacklist
+- Authentication: JWT bearer access token, bcrypt password hashing and Redis token blacklist
 - Validation: Joi
-- Tests: Vitest, Supertest
+- Tests: Vitest and Supertest
 - Other infrastructure: Redis
 
 ## Run locally
 
-The server listens on the configured port (the development URL used in this project is http://localhost:3000).
+The API base URL used by the local development setup is:
+
+    http://localhost:3000/api/v1
+
+The frontend origin defaults to http://localhost:5173.
+
+Start the development database and Redis containers, then start the API:
 
     npm install
+    npm run dev:docker:up
     npm run dev
 
-The API base path is http://localhost:3000/api/v1.
+The server listens on the configured PORT (3000 by default). The API health check is GET /api/v1/health.
 
-Health check: GET /api/v1/health
+Environment values are loaded from .env for normal development and .env.test for integration tests. Configure database connection values, Redis, JWT secrets, frontend origin and OAuth credentials in the appropriate local environment file. Do not commit environment files or credentials.
 
-Database and Redis connection settings are read from the environment configuration. Use the repository's .env and Docker Compose files for development and test environments.
+Important environment variables include PORT, FRONTEND_URL, DATABASE_URL or the DB_* settings, REDIS_URL, JWT_SECRET, REFRESH_TOKEN_SECRET, TOKEN_EXPIRY, REFRESH_TOKEN_EXPIRY, GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.
 
 ## Authentication
 
 ### Authentication endpoints
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| POST | /api/v1/auth/register | Register a user |
-| POST | /api/v1/auth/login | Log in and receive an access token |
-| GET | /api/v1/auth/me | Get the authenticated user's profile |
-| PUT | /api/v1/auth/me | Update the authenticated user's profile |
-| POST | /api/v1/auth/logout | Blacklist the current bearer token and clear the login cookie |
-| GET | /api/v1/auth/refresh-token | Request a new access token |
-| GET | /api/v1/auth/google-login | Start Google OAuth |
-| GET | /api/v1/auth/google-login/callback | Google OAuth callback |
+All paths in this table are relative to /api/v1.
 
-A successful login returns a JWT in the JSON response and also sets an HTTP-only cookie named jwtcookie.
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| POST | /auth/register | Public | Register a local user |
+| POST | /auth/login | Public | Authenticate with email and password |
+| GET | /auth/me | Authenticated | Retrieve the current user's profile |
+| PUT | /auth/me | Authenticated | Update the current user's profile |
+| POST | /auth/logout | Authenticated | Blacklist the current bearer token and clear the jwtcookie cookie |
+| GET | /auth/refresh-token | Incomplete; see below | Attempt to exchange a refresh token for a new access token |
+| GET | /auth/google-login | Public | Start Google OAuth |
+| GET | /auth/google-login/callback | OAuth callback | Complete Google OAuth and return the login response |
 
-**Important for frontend integration:** the current isAuthenticated middleware reads the JWT from the Authorization request header in the form Bearer <access-token>. It does not read the jwtcookie cookie. Therefore, protected API requests must currently send the bearer token in the header. The cookie being set by login does not, by itself, authenticate subsequent API requests.
+Registration requires username, email and password. Passwords must contain at least six characters. Registration creates the user but does not log the user in automatically.
 
-Example request header:
+A successful local login returns a JSON response containing success, message, token and user. The same access token is also set in an HTTP-only cookie named jwtcookie. The cookie is configured as secure in production and uses the configured token expiry.
+
+### Bearer token requirement
+
+Protected API requests must currently send the access token in the Authorization header:
 
     Authorization: Bearer <access-token>
 
-The logout endpoint also expects the bearer token in the Authorization header. The middleware checks Redis for a blacklisted token.
+The isAuthenticated middleware reads the Authorization header only. It does not read the jwtcookie cookie. Therefore, the presence of the cookie does not authenticate a protected API request by itself.
+
+Logout also requires the bearer token in the Authorization header. The middleware checks Redis for a blacklisted token; logout adds the current token to that blacklist and clears jwtcookie.
+
+The GET /auth/me endpoint returns the authenticated user's profile without the password hash. PUT /auth/me accepts optional username, email and password fields; a supplied password must contain at least six characters.
+
+### Refresh-token endpoint status
+
+GET /auth/refresh-token is present in the router, but the refresh-token flow is not complete and should not be used by the frontend yet.
+
+The controller expects a separate refresh JWT signed with REFRESH_TOKEN_SECRET, supplied as a refreshToken cookie or through the x-refresh-token request header. However:
+
+- Local login and Google login currently issue an access token only; they do not issue a separate refresh token.
+- The login cookie named jwtcookie contains the access token, not a refresh token.
+- The Express application does not currently register cookie-parser, so req.cookies is not populated for the refresh-token controller.
+
+A complete refresh flow still needs a defined refresh-token issuance and storage strategy, cookie parsing (if cookie transport is retained), and token rotation/revocation behavior.
+
+### Google OAuth note
+
+The Google OAuth callback URL is currently hard-coded in src/config/passport.ts as:
+
+    http://localhost:3000/api/v1/auth/google-login/callback
+
+Update the callback URL and the matching Google OAuth client configuration before using Google sign-in outside the local development environment. The callback currently returns the login JSON response rather than redirecting to a frontend route.
 
 ## Roles and access rules
 
-The API uses four application roles:
+The API uses four application roles: user, admin, vet and spectator.
 
 | Role | Location information | Hives and inspections | Writes |
 |---|---|---|---|
-| user | Can read full details of all apiary locations, including owner and active-hive count | Can read only hives and inspections belonging to their own locations | Can create locations and manage hives/inspections in their own locations; cannot delete locations |
-| admin | Full access to all locations | Full access to all hives and inspections | Can manage all locations, hives and inspections; can manage users, roles and metadata |
-| vet | Can read full details of all locations | Read-only access to hives and inspections across locations | Read-only; cannot create, update or delete these resources |
-| spectator | Can see the location list and individual location summaries only: location ID, owner ID/name and active-hive count | Cannot access individual hives or inspection data | No write access |
+| user | Can read full details of all apiary locations, including address, country, coordinates, notes/description, owner identity and active-hive count | Can read only hives and inspections in locations owned by that user | Can create locations and create/update/delete hives and inspections in their own locations; cannot delete locations |
+| admin | Full access to all locations | Full access to all hives and inspections across locations | Can create/update/delete locations, hives and inspections; can administer users, user-role assignments and metadata |
+| vet | Can read full details of all apiary locations | Read-only access to hives and inspections across locations | Read-only; cannot create, update or delete these resources |
+| spectator | Can read only the restricted location projection described below | Cannot access individual hives or inspection data | No write access |
 
-For locations belonging to other beekeepers, a regular user receives location information and the aggregate number of active hives only through the location summary. The API does not expose those other beekeepers' individual hive records or inspections to that user.
+A regular user can discover other beekeepers' apiary locations and see all location details. This includes the stored address and coordinates. This location visibility does not grant access to another beekeeper's individual hive records or inspections.
 
-The activeHiveCount field is an aggregate count of hives where hives.is_active = TRUE. It is not a list of hive records.
+For a regular user, individual hives and inspection data are accessible only when the parent location belongs to the authenticated user. Admin and vet can cross location ownership boundaries for reads. Vet remains read-only even when the account also has the user role; admin is the write-capable privileged role.
 
-A vet remains read-only even if the account also has the user role. An administrator is the explicit write-capable privileged role.
+The spectator-only projection contains exactly these location fields:
+
+- id
+- userId
+- ownerUsername
+- activeHiveCount
+
+A spectator does not receive the address, coordinates, country, description/notes or individual hive and inspection data. If an account has spectator together with user, admin or vet, the controller applies the higher non-spectator location projection.
+
+The activeHiveCount field is an aggregate count of records where hives.is_active = TRUE. It is not a list of hive records.
 
 ## API endpoints
 
-All endpoints below are relative to /api/v1. Unless explicitly marked public, they require authentication and the appropriate role.
+Unless a route is marked Public, it requires a valid bearer token and the role/ownership access described below. All endpoints are relative to /api/v1.
 
 ### Health
 
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| GET | /health | Public | API health check |
+| GET | /health | Public | Returns the API health status |
+
+The current response is an object containing status and message.
 
 ### Apiary locations
 
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
 | POST | /locations | user, admin | Create a location for the authenticated user |
-| GET | /locations | user, admin, vet, spectator | List apiary locations with role-appropriate response fields |
-| GET | /locations/map | admin, vet, spectator | Map endpoint; currently returns mock/test data |
-| GET | /locations/:locationId | user, admin, vet, spectator | Retrieve a location; spectator receives a restricted summary |
-| PUT | /locations/:locationId | owner user, admin | Update a location |
+| GET | /locations | user, admin, vet, spectator | List all locations with a role-appropriate projection |
+| GET | /locations/map | admin, vet, spectator | Return map data; currently mock/test data only |
+| GET | /locations/:locationId | user, admin, vet, spectator | Retrieve one location with a role-appropriate projection |
+| PUT | /locations/:locationId | Owner user, admin | Update a location |
 | DELETE | /locations/:locationId | admin | Delete a location |
 
-The location response includes the stored location fields, including country, and the summary fields ownerUsername and activeHiveCount for roles that can see the full location response. The spectator projection is restricted to the location and owner identifiers/name plus the active-hive count.
+Location creation requires the following body fields:
+
+| Field | Validation |
+|---|---|
+| name | Required string, 3–100 characters |
+| address | Required string, 5–255 characters |
+| latitude | Required number from -90 to 90 |
+| longitude | Required number from -180 to 180 |
+| notes | Optional string, up to 500 characters; null and empty string are accepted |
+| country | Optional string, up to 100 characters; null and empty string are accepted |
+
+PUT /locations/:locationId accepts optional name, address, latitude, longitude, notes and country fields. The route validates the location UUID and checks ownership for a regular user.
+
+Location response property names are mapped for the API. The database notes field is returned as description. Full location responses include id, userId, name, address, country, latitude, longitude, description, createdAt and updatedAt. The shared location list and detail responses also include ownerUsername and activeHiveCount.
+
+GET /locations returns a response wrapper with success, message and locations. GET /locations/:locationId returns success, message and location. Spectators receive only the four restricted fields described in the Roles section.
+
+#### Map endpoint limitation
+
+GET /locations/map currently returns hard-coded mock/test records. It is not backed by PostgreSQL and must not be used as the source of real apiary locations. This route currently allows admin, vet and spectator, but not the regular user role. Regular users can obtain actual location coordinates from GET /locations.
 
 ### Hives
 
-The hive endpoints are nested under a location.
+Hive routes are nested under a location.
 
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| GET | /locations/:locationId/hives | owner user, admin, vet | List hives in the location |
-| POST | /locations/:locationId/hives | owner user, admin | Create a hive in the location |
-| GET | /locations/:locationId/hives/:hive_id | owner user, admin, vet | Retrieve one hive in the location |
-| PUT | /locations/:locationId/hives/:hive_id | owner user, admin | Update a hive in the location |
-| DELETE | /locations/:locationId/hives/:hive_id | owner user, admin | Delete one hive in the location |
-| DELETE | /locations/:locationId/hives | owner user, admin | Delete all hives in the location |
+| GET | /locations/:locationId/hives | Owner user, admin, vet | List hives in the location |
+| POST | /locations/:locationId/hives | Owner user, admin | Create a hive in the location |
+| GET | /locations/:locationId/hives/:hive_id | Owner user, admin, vet | Retrieve one hive in the location |
+| PUT | /locations/:locationId/hives/:hive_id | Owner user, admin | Update a hive in the location |
+| DELETE | /locations/:locationId/hives/:hive_id | Owner user, admin | Delete one hive in the location |
+| DELETE | /locations/:locationId/hives | Owner user, admin | Delete all hives in the location |
+
+A hive creation body requires:
+
+    {
+      "hive_name": "A-01",
+      "description": "First hive",
+      "is_active": true
+    }
+
+The location ID is taken from the URL, not from the request body. The fields hive_name and description must each contain 2–50 and 2–200 characters respectively; is_active must be a boolean. Updates accept optional hive_name, description and is_active fields.
+
+The nested route checks that the hive belongs to the location in the URL. A regular user must also own that location. Admin and vet can read across owners; vet cannot write.
 
 ### Major inspections
 
-Major inspections belong to a location.
+A major inspection belongs to a location.
 
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| POST | /locations/:locationId/major-inspections | owner user, admin | Create a major inspection |
-| GET | /locations/:locationId/major-inspections | owner user, admin, vet | List major inspections for a location |
-| GET | /locations/:locationId/major-inspections/:majorInspectionId | owner user, admin, vet | Retrieve one major inspection |
-| PUT | /locations/:locationId/major-inspections/:majorInspectionId | owner user, admin | Update a major inspection |
-| DELETE | /locations/:locationId/major-inspections/:majorInspectionId | owner user, admin | Delete a major inspection |
+| POST | /locations/:locationId/major-inspections | Owner user, admin | Create a major inspection |
+| GET | /locations/:locationId/major-inspections | Owner user, admin, vet | List major inspections for a location |
+| GET | /locations/:locationId/major-inspections/:majorInspectionId | Owner user, admin, vet | Retrieve one major inspection |
+| PUT | /locations/:locationId/major-inspections/:majorInspectionId | Owner user, admin | Update a major inspection |
+| DELETE | /locations/:locationId/major-inspections/:majorInspectionId | Owner user, admin | Delete a major inspection |
+
+Creation requires an ISO-formatted inspection_date. general_notes is optional, nullable and limited to 1,000 characters. Updates accept the same fields optionally.
+
+The location ID and majorInspectionId are validated as UUID v4 route parameters on single-record operations. A major inspection ID must belong to the location in the URL. Vet can read major inspections but cannot create, update or delete them.
 
 ### Hive inspections
 
@@ -122,25 +205,48 @@ Hive inspections are nested under a major inspection.
 
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| POST | /locations/:locationId/major-inspections/:majorInspectionId/hive-inspections | owner user, admin | Create a hive inspection; the hive and major inspection must belong to the requested location |
-| GET | /locations/:locationId/major-inspections/:majorInspectionId/hive-inspections | owner user, admin, vet | List hive inspections for a major inspection |
-| GET | /locations/:locationId/major-inspections/:majorInspectionId/hive-inspections/:hiveInspectionId | owner user, admin, vet | Retrieve one hive inspection |
-| PUT | /locations/:locationId/major-inspections/:majorInspectionId/hive-inspections/:hiveInspectionId | owner user, admin | Update a hive inspection; its parent hive cannot be changed through this endpoint |
-| DELETE | /locations/:locationId/major-inspections/:majorInspectionId/hive-inspections/:hiveInspectionId | owner user, admin | Delete a hive inspection |
+| POST | /locations/:locationId/major-inspections/:majorInspectionId/hive-inspections | Owner user, admin | Create a hive inspection |
+| GET | /locations/:locationId/major-inspections/:majorInspectionId/hive-inspections | Owner user, admin, vet | List inspections for a major inspection |
+| GET | /locations/:locationId/major-inspections/:majorInspectionId/hive-inspections/:hiveInspectionId | Owner user, admin, vet | Retrieve one hive inspection |
+| PUT | /locations/:locationId/major-inspections/:majorInspectionId/hive-inspections/:hiveInspectionId | Owner user, admin | Update one hive inspection |
+| DELETE | /locations/:locationId/major-inspections/:majorInspectionId/hive-inspections/:hiveInspectionId | Owner user, admin | Delete one hive inspection |
+
+Creation requires these body fields:
+
+| Field | Validation |
+|---|---|
+| hive_id | Required UUID |
+| inspection_time | Required time string in 24-hour hour:minute format |
+| colony_health_status_id | Required integer |
+| num_chambers | Required integer, at least 1 |
+| brood_chambers_count | Required integer, at least 1 |
+| supers_count | Required integer, at least 0 |
+| queen_status_id | Required integer |
+
+Additional optional fields are brood_frames_count, brood_percentage, approx_honey_weight_kg, drone_comb_frames_count, drone_comb_percentage, sugar_feed_added, sugar_feed_quantity_kg, queen_excluder_present, num_varroa_mites_found, varroa_treatment_id, varroa_treatment_dosage, raising_new_queen, queen_cell_age_days, queen_cell_status_id and other_notes. The create schema applies numeric ranges to several of these fields, for example brood_percentage and drone_comb_percentage are limited to 0–100.
+
+The hive and major inspection must both belong to the location identified by locationId. A regular user must own that location. A duplicate hive-inspection relationship within the same major inspection is reported as HTTP 409.
+
+The update schema allows changes to inspection details but does not expose hive_id or major_inspection_id as update fields. The parent location and major inspection in the URL are checked when the record is read, updated or deleted.
+
+Vet can list and retrieve hive inspections but cannot create, update or delete them. The delete-by-ID route returns HTTP 204 on success.
 
 ### Hive inspection history
 
-A hive's inspection history is also available directly under the hive resource.
+A hive's inspection history is also available directly under the hive resource:
 
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| GET | /locations/:locationId/hives/:hive_id/inspections | owner user, admin, vet | Retrieve all inspections for one hive |
+| GET | /locations/:locationId/hives/:hive_id/inspections | Owner user, admin, vet | Retrieve the inspection history for one hive |
 
 Optional query parameters:
 
-- startDate=YYYY-MM-DD: include inspections on or after this date.
-- endDate=YYYY-MM-DD: include inspections on or before this date.
-- Both parameters are optional and inclusive. If neither is supplied, the complete history is returned. If both are supplied, endDate must not be earlier than startDate.
+| Parameter | Meaning |
+|---|---|
+| startDate=YYYY-MM-DD | Include inspections on or after this calendar date |
+| endDate=YYYY-MM-DD | Include inspections on or before this calendar date |
+
+Both filters are optional and inclusive. If neither is supplied, the complete history is returned. If both are supplied, endDate must be on or after startDate. Invalid calendar dates, including impossible dates such as 2026-02-30, are rejected with HTTP 400.
 
 Examples:
 
@@ -148,43 +254,110 @@ Examples:
     GET /api/v1/locations/{locationId}/hives/{hive_id}/inspections?startDate=2026-01-01
     GET /api/v1/locations/{locationId}/hives/{hive_id}/inspections?startDate=2026-01-01&endDate=2026-06-30
 
-An owned hive with no inspections returns an empty array. A hive that does not belong to the requested location (or to the authenticated user, for a regular user) is not exposed.
+An existing hive with no inspections returns an empty data array. The response wrapper contains message and data. A regular user can retrieve history only for a hive in their own location. Admin and vet can read across owners, but the hive must still belong to the location in the URL.
 
 ### Metadata
 
+GET /metadata is public. All metadata mutation routes require admin.
+
+The supported category names are:
+
+- varroa_treatments
+- queen_statuses
+- queen_cell_statuses
+- colony_health_statuses
+
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| GET | /metadata | Public | Retrieve lookup metadata |
-| POST | /metadata/seed | admin | Create/seed metadata |
-| POST | /metadata/:category | admin | Replace metadata values for a category |
-| DELETE | /metadata/:category | admin | Delete metadata values by ID |
-| PATCH | /metadata/:category/:id/status | admin | Activate/deactivate a metadata value |
+| GET | /metadata | Public | Retrieve all lookup metadata |
+| POST | /metadata/seed | admin | Create/seed the complete metadata structure |
+| POST | /metadata/:category | admin | Replace all values in one category |
+| DELETE | /metadata/:category | admin | Delete selected values by ID |
+| PATCH | /metadata/:category/:id/status | admin | Set a value's is_active status |
+
+POST /metadata/seed requires an object containing an array for each of the four categories. Each item has a required name and an optional ID (null is accepted for a new item).
+
+POST /metadata/:category expects an array of lookup items with name and optional id. This operation replaces the category's values; it is not an append-only operation. An empty array is allowed and clears the category.
+
+DELETE /metadata/:category expects a JSON body containing ids, an array of one or more positive integers:
+
+    {
+      "ids": [1, 2, 3]
+    }
+
+PATCH /metadata/:category/:id/status expects:
+
+    {
+      "is_active": false
+    }
+
+The PATCH endpoint is used to activate or deactivate a metadata item without deleting the row.
 
 ### Administration
 
-All administration endpoints require the admin role.
+All administration routes require authentication and the admin role.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | /admin/roles | List roles |
-| GET | /admin/users | List users with roles |
-| GET | /admin/users/:user_id | Retrieve a user |
+| GET | /admin/roles | List role definitions |
+| GET | /admin/users | List users with their assigned roles |
+| GET | /admin/users/:user_id | Retrieve one user and assigned roles |
 | GET | /admin/user-roles/:role_id | List users assigned to a role |
 | POST | /admin/user-roles | Assign a role to a user |
 | DELETE | /admin/user-roles | Remove a role from a user |
 
+POST and DELETE /admin/user-roles both expect a JSON body containing user_id (UUID) and role_id (positive integer):
+
+    {
+      "user_id": "00000000-0000-4000-8000-000000000000",
+      "role_id": 2
+    }
+
+The assignment operation uses find-or-create behavior to avoid duplicate user-role links. The HTTP API currently exposes role listing and user-role assignment/removal; it does not expose an endpoint to create or delete role definitions.
+
+The user detail and user list responses omit password_hash.
+
+## CORS
+
+The API allows requests from the configured FRONTEND_URL and enables credentials. Allowed methods are GET, POST, PUT, PATCH and DELETE. PATCH is required by the metadata status endpoint. The browser's OPTIONS preflight is handled by the CORS middleware.
+
+## Validation and error handling
+
+Request bodies, route parameters and query parameters are validated with Joi on the routes where schemas are configured.
+
+Common status codes include:
+
+- 400 — invalid request data or invalid date filters
+- 401 — missing, invalid, expired or blacklisted access token
+- 403 — authenticated user lacks the required role or ownership
+- 404 — requested resource does not exist in the requested parent context
+- 409 — duplicate user registration or duplicate hive-inspection relationship
+
+Response envelopes are not yet fully uniform across all controllers. Some endpoints return success/message/data, others return success/message with a resource-specific property, and some return the resource directly or HTTP 204. The frontend should follow the documented response for each endpoint rather than assuming one global response shape.
+
 ## Tests and verification
 
+Available commands:
+
     npm run build
+    npm run type-check
     npm run test:unit
     npm run test:int
+    npm run test:init
 
 - npm run build runs the TypeScript project build.
+- npm run type-check runs TypeScript checking with tsconfig.test.json.
 - npm run test:unit runs unit tests.
-- npm run test:int runs integration tests using the test environment configuration. Start the test database first with npm run test:docker:up, or use npm run test:init to start the test Docker services and run the integration suite.
+- npm run test:int runs integration tests using .env.test.
+- npm run test:init starts the test Docker services and then runs the integration suite.
 
-## Current limitations and integration notes
+The integration tests use the separate test Docker Compose configuration and test database. Do not point the integration-test configuration at the development database.
 
-- GET /locations/map still returns placeholder data. It is not yet connected to the PostgreSQL location records.
-- Authentication middleware currently uses the bearer token header; it does not authenticate from the jwtcookie cookie.
-- The API exposes location summaries to support shared apiary discovery, while hive and inspection data remains protected by role and ownership checks.
+## Current limitations and frontend integration notes
+
+- GET /locations/map still returns mock/test data and is not connected to PostgreSQL.
+- The standard user role currently cannot call GET /locations/map. Real location details, including coordinates, are available through GET /locations.
+- Protected API requests must send Authorization: Bearer <access-token>; the jwtcookie cookie is not read by isAuthenticated.
+- The refresh-token endpoint is incomplete and is not usable through the normal login flow. See Authentication.
+- The Google OAuth callback URL is hard-coded to localhost and must be configured for deployment.
+- The API currently has different response envelopes across controllers. The frontend API client should define endpoint-specific response types until the backend response format is standardized.
