@@ -20,10 +20,6 @@ export class AuthController {
   }
 
   public register = async (req: Request, res: Response, next: NextFunction) => {
-    if (process.env.NODE_ENV === 'development') {
-      console.log('Register endpoint called with body:', req.body);
-    }
-
     try {
       const { username, email, password } = req.body;
 
@@ -193,7 +189,6 @@ export class AuthController {
 
       const userId = req.currentUser!.id;
       const updateData: UpdateUserIncomingDTO = req.body;
-      console.log('Update data received:', updateData);
 
       const readyToUpdate: UserUpdateDTO = { ...updateData, password_hash: updateData.password ? await bcrypt.hash(updateData.password, 10) : undefined };
 
@@ -204,7 +199,6 @@ export class AuthController {
         throw error;
       }
 
-      console.log('User found:', user);
 
       const responseObj: UserOutgoingDTO = {
         success: true,
@@ -225,11 +219,8 @@ export class AuthController {
 
   public googleLoginCallback = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      console.log('');
-      console.log('Google login callback called ----------------------', req.user, req.currentUser);
       // The user info should be in req.user set by passport
       const dbUser = req.user as any; // Adjust type as needed based on your passport setup
-      console.log('Google profile in callback:', dbUser);
       if (!dbUser) {
         const error = new Error('Google authentication failed.') as CustomError;
         error.statusCode = 401;
