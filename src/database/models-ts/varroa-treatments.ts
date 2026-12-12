@@ -18,17 +18,17 @@ export class Varroa_treatments extends Model<varroa_treatmentsAttributes, varroa
     type: DataType.INTEGER,
     // defaultValue: Sequelize.literal("nextval('varroa_treatments_treatment_id_seq'::regclass)"),
   })
-  treatment_id?: number;
+  declare public treatment_id?: number;
 
   @Column({
     type: DataType.STRING(100),
   })
-  treatment_name!: string;
+  declare public treatment_name: string;
 
   @Column({
     type: DataType.BOOLEAN,
     allowNull: false,
     defaultValue: true,
   })
-  is_active!: boolean;
+  declare public is_active: boolean;
 }
