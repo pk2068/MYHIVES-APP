@@ -26,7 +26,7 @@ const apiRouter = express.Router(); // Create a new router instance
 app.use(
   cors({
     origin: config.frontendUrl, // Allow requests from your frontend URL
-    methods: ['GET', 'POST', 'PUT', 'DELETE'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     credentials: true, // Allow cookies to be sent
   })
 );
