@@ -43,19 +43,19 @@ export class Hive_inspections extends Model<hive_inspectionsAttributes, hive_ins
     type: DataType.UUID,
     defaultValue: Sequelize.literal('gen_random_uuid()'),
   })
-  hive_inspection_id?: string;
+  declare public hive_inspection_id?: string;
 
   @ForeignKey(() => Major_inspections) // Indicates that major_inspection_id is a foreign key
   @Column({
     type: DataType.UUID,
   })
-  major_inspection_id!: string;
+  declare public major_inspection_id: string;
 
   @ForeignKey(() => Hives) // Indicates that hive_id is a foreign key
   @Column({
     type: DataType.UUID,
   })
-  hive_id!: string;
+  declare public hive_id: string;
 
   //   @BelongsTo(() => hives, {
   //     foreignKey: 'hive_id',
@@ -66,136 +66,136 @@ export class Hive_inspections extends Model<hive_inspectionsAttributes, hive_ins
   @Column({
     type: DataType.STRING,
   })
-  inspection_time!: string;
+  declare public inspection_time: string;
 
   @Column({
     type: DataType.INTEGER,
   })
-  colony_health_status_id!: number;
+  declare public colony_health_status_id: number;
 
   @Column({
     type: DataType.INTEGER,
   })
-  num_chambers!: number;
-
-  @Column({
-    allowNull: true,
-    type: DataType.INTEGER,
-  })
-  brood_frames_count?: number;
+  declare public num_chambers: number;
 
   @Column({
     allowNull: true,
     type: DataType.INTEGER,
   })
-  brood_percentage?: number;
+  declare public brood_frames_count?: number;
+
+  @Column({
+    allowNull: true,
+    type: DataType.INTEGER,
+  })
+  declare public brood_percentage?: number;
 
   @Column({
     type: DataType.INTEGER,
   })
-  queen_status_id!: number;
+  declare public queen_status_id: number;
 
   @Column({
     allowNull: true,
     type: DataType.DECIMAL(8, 2),
   })
-  approx_honey_weight_kg?: number;
+  declare public approx_honey_weight_kg?: number;
 
   @Column({
     allowNull: true,
     type: DataType.INTEGER,
   })
-  drone_comb_frames_count?: number;
+  declare public drone_comb_frames_count?: number;
 
   @Column({
     allowNull: true,
     type: DataType.DECIMAL(3, 0),
   })
-  drone_comb_percentage?: number;
+  declare public drone_comb_percentage?: number;
 
   @Column({
     type: DataType.BOOLEAN,
     defaultValue: Sequelize.literal('false'),
   })
-  sugar_feed_added?: boolean;
+  declare public sugar_feed_added?: boolean;
 
   @Column({
     allowNull: true,
     type: DataType.DECIMAL(8, 2),
   })
-  sugar_feed_quantity_kg?: number;
+  declare public sugar_feed_quantity_kg?: number;
 
   @Column({
     type: DataType.INTEGER,
   })
-  brood_chambers_count!: number;
+  declare public brood_chambers_count: number;
 
   @Column({
     type: DataType.INTEGER,
   })
-  supers_count!: number;
+  declare public supers_count: number;
 
   @Column({
     type: DataType.BOOLEAN,
     defaultValue: Sequelize.literal('false'),
   })
-  queen_excluder_present?: boolean;
+  declare public queen_excluder_present?: boolean;
 
   @Column({
     allowNull: true,
     type: DataType.INTEGER,
   })
-  num_varroa_mites_found?: number;
+  declare public num_varroa_mites_found?: number;
 
   @Column({
     allowNull: true,
     type: DataType.INTEGER,
   })
-  varroa_treatment_id?: number;
+  declare public varroa_treatment_id?: number;
 
   @Column({
     allowNull: true,
     type: DataType.STRING(255),
   })
-  varroa_treatment_dosage?: string;
+  declare public varroa_treatment_dosage?: string;
 
   @Column({
     type: DataType.BOOLEAN,
     defaultValue: Sequelize.literal('false'),
   })
-  raising_new_queen?: boolean;
+  declare public raising_new_queen?: boolean;
 
   @Column({
     allowNull: true,
     type: DataType.INTEGER,
   })
-  queen_cell_age_days?: number;
+  declare public queen_cell_age_days?: number;
 
   @Column({
     allowNull: true,
     type: DataType.INTEGER,
   })
-  queen_cell_status_id?: number;
+  declare public queen_cell_status_id?: number;
 
   @Column({
     allowNull: true,
     type: DataType.STRING,
   })
-  other_notes?: string;
+  declare public other_notes?: string;
 
   @Column({
     allowNull: true,
     type: DataType.DATE,
     defaultValue: Sequelize.literal('CURRENT_TIMESTAMP'),
   })
-  created_at?: Date;
+  declare public created_at?: Date;
 
   @Column({
     allowNull: true,
     type: DataType.DATE,
     defaultValue: Sequelize.literal('CURRENT_TIMESTAMP'),
   })
-  updated_at?: Date;
+  declare public updated_at?: Date;
 
   // @BelongsTo(() => major_inspections, {
   //   foreignKey: 'major_inspection_id',
