@@ -73,7 +73,7 @@ export class AdminController {
    */
   public getUserById = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const user = await this._adminService.getUserDetails(req.params.id as string);
+      const user = await this._adminService.getUserDetails(req.params.user_id as string);
       if (!user) {
         const error = new Error('User not found') as CustomError;
         error.statusCode = httpStatus.NOT_FOUND;
