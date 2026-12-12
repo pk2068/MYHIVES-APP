@@ -346,14 +346,37 @@ describe('Hive routes – integration and ownership boundaries', () => {
       is_active: true,
     });
 
+    // Capture the other locations' existing hives so this test remains
+    // independent of hives created by earlier tests in this suite.
+    const ownerHiveIdsBeforeDelete = (await Hives.findAll({
+      where: { location_id: ownerLocationId },
+      attributes: ['hive_id'],
+    })).map((hive) => hive.hive_id).sort();
+
+    const otherHiveIdsBeforeDelete = (await Hives.findAll({
+      where: { location_id: otherLocationId },
+      attributes: ['hive_id'],
+    })).map((hive) => hive.hive_id).sort();
+
     const response = await request(app)
       .delete(`/api/v1/locations/${disposableLocation.location_id}/hives`)
       .set(authorization(principals.admin.token));
 
     expect(response.status).toBe(200);
     expect(await Hives.count({ where: { location_id: disposableLocation.location_id } })).toBe(0);
-    expect(await Hives.count({ where: { location_id: ownerLocationId } })).toBe(2);
-    expect(await Hives.count({ where: { location_id: otherLocationId } })).toBe(1);
+
+    const ownerHiveIdsAfterDelete = (await Hives.findAll({
+      where: { location_id: ownerLocationId },
+      attributes: ['hive_id'],
+    })).map((hive) => hive.hive_id).sort();
+
+    const otherHiveIdsAfterDelete = (await Hives.findAll({
+      where: { location_id: otherLocationId },
+      attributes: ['hive_id'],
+    })).map((hive) => hive.hive_id).sort();
+
+    expect(ownerHiveIdsAfterDelete).toEqual(ownerHiveIdsBeforeDelete);
+    expect(otherHiveIdsAfterDelete).toEqual(otherHiveIdsBeforeDelete);
   });
 });
 
