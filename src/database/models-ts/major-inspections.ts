@@ -23,13 +23,13 @@ export class Major_inspections extends Model<major_inspectionsAttributes, major_
     type: DataType.UUID,
     defaultValue: Sequelize.literal('gen_random_uuid()'),
   })
-  major_inspection_id?: string;
+  declare public major_inspection_id?: string;
 
   @ForeignKey(() => Locations) // Indicates that location_id is a foreign key referencing the locations model
   @Column({
     type: DataType.UUID,
   })
-  location_id!: string;
+  declare public location_id: string;
 
   // @BelongsTo(() => locations) // This establishes the BelongsTo relationship with locations
   // location?: locations; // Property to hold the associated location
@@ -37,27 +37,27 @@ export class Major_inspections extends Model<major_inspectionsAttributes, major_
   @Column({
     type: DataType.STRING,
   })
-  inspection_date!: string;
+  declare public inspection_date: string;
 
   @Column({
     allowNull: true,
     type: DataType.STRING,
   })
-  general_notes?: string;
+  declare public general_notes?: string;
 
   @Column({
     allowNull: true,
     type: DataType.DATE,
     defaultValue: Sequelize.literal('CURRENT_TIMESTAMP'),
   })
-  created_at?: Date;
+  declare public created_at?: Date;
 
   @Column({
     allowNull: true,
     type: DataType.DATE,
     defaultValue: Sequelize.literal('CURRENT_TIMESTAMP'),
   })
-  updated_at?: Date;
+  declare public updated_at?: Date;
 
   /*
   // --- Associations for Hive Inspections ---
@@ -65,6 +65,6 @@ export class Major_inspections extends Model<major_inspectionsAttributes, major_
     foreignKey: 'major_inspection_id', // The foreign key in the 'hive_inspections' table that links back to 'major_inspections'
     as: 'hiveInspections', // Alias for when you include hive inspections with a major inspection
   })
-  hiveInspections?: hive_inspections;
+  declare public hiveInspections?: hive_inspections;
   */
 }
