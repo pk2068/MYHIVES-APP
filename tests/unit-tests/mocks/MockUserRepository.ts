@@ -38,6 +38,8 @@ export class MockUserRepository implements IUserRepository {
 
   findUserWithRoles: MockedFunction<(email: string) => Promise<UserRetrievedDTO | null>> = vi.fn();
 
+  findUserWithRolesById: MockedFunction<(id: string) => Promise<UserRetrievedDTO | null>> = vi.fn();
+
   readByGoogleId: MockedFunction<(googleId: string) => Promise<UserRetrievedDTO | null>> = vi.fn();
 
   // Helper properties and methods for test setup
@@ -57,6 +59,7 @@ export class MockUserRepository implements IUserRepository {
     mockRepo.delete.mockResolvedValue(1);
     mockRepo.readAll.mockResolvedValue([MockUserRepository.mockUser]);
     mockRepo.findUserWithRoles.mockResolvedValue(MockUserRepository.mockUser);
+    mockRepo.findUserWithRolesById.mockResolvedValue(MockUserRepository.mockUser);
     mockRepo.readByGoogleId.mockResolvedValue(MockUserRepository.mockUser);
 
     return mockRepo;
