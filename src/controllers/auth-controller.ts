@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import {
   generateRefreshToken,
   generateAccessToken,
+  getAccessTokenBlacklistKey,
   verifyAccessToken,
   verifyRefreshToken,
   calculateTokenExpiry,
@@ -213,7 +214,7 @@ export class AuthController {
         if (isValidAccessToken) {
           const remainingSeconds = calculateTokenExpiry(accessToken);
           if (remainingSeconds && remainingSeconds > 0) {
-            await redisClient.set(`blacklist_${accessToken}`, 'true', { EX: remainingSeconds });
+            await redisClient.set(getAccessTokenBlacklistKey(accessToken), 'true', { EX: remainingSeconds });
           }
         }
       }
