@@ -57,6 +57,9 @@ describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
     expect(loginResponse.status).toBe(200);
     expect(loginResponse.body).toHaveProperty('accessToken');
     expect(loginResponse.body.user.email).toBe(testUserPayload.email);
+    const refreshCookie = (loginResponse.headers['set-cookie'] as string[]).find((value) => value.startsWith('refreshToken='));
+    expect(refreshCookie).toContain('HttpOnly');
+    expect(refreshCookie).toContain('SameSite=Strict');
   });
 
   it('U4 : should fetch the current user profile via GET /api/v1/auth/me when authenticated', async () => {
@@ -149,5 +152,67 @@ describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
       .set('Cookie', refreshCookie);
 
     expect(refreshAfterLogout.status).toBe(401);
+
+  it('U8 : should reject login for a deactivated user', async () => {
+    const payload = {
+      username: 'inactive_login_user',
+      email: 'inactive-login@myhives.com',
+      password: 'SecurePassword123!',
+    };
+
+    await request(app).post('/api/v1/auth/register').send(payload);
+    await Users.update({ is_active: false }, { where: { email: payload.email } });
+
+    const response = await request(app).post('/api/v1/auth/login').send({
+      email: payload.email,
+      password: payload.password,
+    });
+
+    expect(response.status).toBe(401);
+  });
+
+  it('U9 : should reject an access token after the account is deactivated', async () => {
+    const payload = {
+      username: 'inactive_session_user',
+      email: 'inactive-session@myhives.com',
+      password: 'SecurePassword123!',
+    };
+
+    await request(app).post('/api/v1/auth/register').send(payload);
+    const loginResponse = await request(app).post('/api/v1/auth/login').send({
+      email: payload.email,
+      password: payload.password,
+    });
+    const accessToken = loginResponse.body.accessToken as string;
+
+    await Users.update({ is_active: false }, { where: { email: payload.email } });
+
+    const profileResponse = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${accessToken}`);
+
+    expect(profileResponse.status).toBe(401);
+  });
+
+  it('U10 : should reject refresh requests from an untrusted browser origin', async () => {
+    const payload = {
+      username: 'origin_check_user',
+      email: 'origin-check@myhives.com',
+      password: 'SecurePassword123!',
+    };
+
+    await request(app).post('/api/v1/auth/register').send(payload);
+    const loginResponse = await request(app).post('/api/v1/auth/login').send({
+      email: payload.email,
+      password: payload.password,
+    });
+    const refreshCookie = (loginResponse.headers['set-cookie'] as string[]).find((value) => value.startsWith('refreshToken='))!.split(';')[0];
+
+    const response = await request(app)
+      .post('/api/v1/auth/refresh-token')
+      .set('Origin', 'https://untrusted.example')
+      .set('Cookie', refreshCookie);
+
+    expect(response.status).toBe(403);
   });
 });
