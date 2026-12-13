@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { verifyAccessToken } from '../utils/jwt.js';
+import { getAccessTokenBlacklistKey, verifyAccessToken } from '../utils/jwt.js';
 import { CustomError } from './errorHandler.js';
 import redisClient from '../utils/redis.js';
 import { UserRepository } from '../repositories/implementations/user-repository.js';
@@ -23,7 +23,7 @@ export const isAuthenticated = async (req: Request, res: Response, next: NextFun
       throw error;
     }
 
-    const isBlacklisted = await redisClient.get(`blacklist_${token}`);
+    const isBlacklisted = await redisClient.get(getAccessTokenBlacklistKey(token));
     if (isBlacklisted) {
       const error = new Error('This session has expired. Please log in again.') as CustomError;
       error.statusCode = 401;
