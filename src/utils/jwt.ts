@@ -1,69 +1,86 @@
-// src/utils/jwt.ts
+import { randomUUID } from 'node:crypto';
+import jwt, { JwtPayload as JsonWebTokenPayload } from 'jsonwebtoken';
+import config from '../config/index.js';
 
-import jwt from 'jsonwebtoken';
-import config from '../config/index.js'; // Import your application configuration
-
-interface JwtPayload {
+export interface AuthTokenPayload {
   userId: string;
   username: string;
   roles: string;
-  // Add any other user-specific data you want to include in the token payload
-  // e.g., email: string; username: string; roles: string[];
 }
 
-/**
- * Generates a JWT token for a given user ID.
- * @param userId The ID of the user.
- * @returns A signed JWT token string.
- */
-export const generateToken = (payload: JwtPayload): string => {
+export interface RefreshTokenPayload extends AuthTokenPayload {
+  jti: string;
+}
+
+export interface GeneratedRefreshToken {
+  token: string;
+  tokenId: string;
+}
+
+export const generateAccessToken = (payload: AuthTokenPayload): string => {
   return jwt.sign(payload, config.jwtSecret, {
-    expiresIn: config.tokenExpiry as any, // Token expires in 8 days
+    expiresIn: config.tokenExpiry as jwt.SignOptions['expiresIn'],
+    algorithm: 'HS256',
   });
 };
 
-// Access Token: Short-lived for API calls
-export const generateAccessToken = (payload: JwtPayload): string => {
-  return jwt.sign(payload, config.jwtSecret, { expiresIn: config.tokenExpiry as any });
+// Kept as a compatibility alias for existing callers while the codebase migrates.
+export const generateToken = generateAccessToken;
+
+export const generateRefreshToken = (payload: AuthTokenPayload): GeneratedRefreshToken => {
+  const tokenId = randomUUID();
+  const token = jwt.sign(payload, config.refreshTokenSecret, {
+    expiresIn: config.refreshTokenExpiry as jwt.SignOptions['expiresIn'],
+    algorithm: 'HS256',
+    jwtid: tokenId,
+  });
+
+  return { token, tokenId };
 };
 
-// Refresh Token: Long-lived to get new access tokens
-export const generateRefreshToken = (payload: JwtPayload): string => {
-  return jwt.sign(payload, config.refreshTokenSecret, { expiresIn: config.refreshTokenExpiry as any });
-};
-
-export const verifyAccessToken = (token: string) => jwt.verify(token, config.jwtSecret) as JwtPayload;
-export const verifyRefreshToken = (token: string) => jwt.verify(token, config.refreshTokenSecret) as JwtPayload;
-
-/**
- * Verifies a JWT token.
- * @param token The JWT token string.
- * @returns The decoded payload if valid, otherwise throws an error.
- */
-export const verifyToken = (token: string): JwtPayload => {
-  try {
-    // jwt.verify returns the payload if verification is successful.
-    // We cast it to our JwtPayload interface.
-    return jwt.verify(token, config.jwtSecret) as JwtPayload;
-  } catch (error) {
-    // If verification fails (e.g., token expired, invalid signature), an error is thrown.
-    // Re-throw to be caught by calling middleware/controller.
-    throw new Error('Invalid or expired token.');
+export const verifyAccessToken = (token: string): AuthTokenPayload => {
+  const decoded = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
+  if (typeof decoded === 'string' || !decoded.userId || !decoded.username) {
+    throw new Error('Invalid access token payload.');
   }
+
+  return {
+    userId: String(decoded.userId),
+    username: String(decoded.username),
+    roles: typeof decoded.roles === 'string' ? decoded.roles : '',
+  };
+};
+
+// Compatibility alias used by the existing authentication middleware.
+export const verifyToken = verifyAccessToken;
+
+export const verifyRefreshToken = (token: string): RefreshTokenPayload => {
+  const decoded = jwt.verify(token, config.refreshTokenSecret, { algorithms: ['HS256'] });
+  if (
+    typeof decoded === 'string' ||
+    !decoded.userId ||
+    !decoded.username ||
+    typeof decoded.jti !== 'string'
+  ) {
+    throw new Error('Invalid refresh token payload.');
+  }
+
+  return {
+    userId: String(decoded.userId),
+    username: String(decoded.username),
+    roles: typeof decoded.roles === 'string' ? decoded.roles : '',
+    jti: decoded.jti,
+  };
 };
 
 export const calculateTokenExpiry = (token: string): number | null => {
   try {
-    const decoded = jwt.decode(token) as { exp: number } | null;
-
+    const decoded = jwt.decode(token) as JsonWebTokenPayload | null;
     if (decoded && typeof decoded.exp === 'number') {
-      const currentTime = Math.floor(Date.now() / 1000); // Current time in seconds
-      const secondsUntilExpiry = decoded.exp - currentTime;
-      return secondsUntilExpiry;
+      return Math.max(0, decoded.exp - Math.floor(Date.now() / 1000));
     }
     return null;
-  } catch (error) {
-    console.error('Error decoding token:', error);
+  } catch {
     return null;
   }
 };
