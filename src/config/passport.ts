@@ -1,4 +1,5 @@
 import passport from 'passport';
+import config from './index.js';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import { IUsersAttributes, Users } from '../database/models-ts/users.js';
 
@@ -13,7 +14,7 @@ passport.use(
     {
       clientID: process.env.GOOGLE_CLIENT_ID!,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-      callbackURL: 'http://localhost:3000/api/v1/auth/google-login/callback',
+      callbackURL: config.googleCallbackUrl,
       scope: ['profile', 'email'],
     },
     async (_accessToken, _refreshToken, profile, done) => {
