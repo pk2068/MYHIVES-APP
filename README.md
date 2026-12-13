@@ -383,8 +383,8 @@ The integration tests use the separate test Docker Compose configuration and tes
 
 - GET /locations/map still returns mock/test data and is not connected to PostgreSQL.
 - The standard user role currently cannot call GET /locations/map. Real location details, including coordinates, are available through GET /locations.
-- Protected API requests must send Authorization: Bearer <access-token>; the jwtcookie cookie is not read by isAuthenticated.
-- The refresh-token endpoint is incomplete and is not usable through the normal login flow. See Authentication.
+- Protected API requests send Authorization: Bearer <access-token>. The access token is held in frontend memory; the refresh token is an HTTP-only cookie and is never read by frontend JavaScript.
+- Refresh tokens are stored as active sessions in Redis, rotated on POST /auth/refresh-token, and revoked on POST /auth/logout. See Authentication for cookie, origin and same-site deployment requirements.
 - The Google OAuth callback URL is hard-coded to localhost and must be configured for deployment.
 - The API currently has different response envelopes across controllers. The frontend API client should define endpoint-specific response types until the backend response format is standardized.
 - Metadata dropdown support is incomplete: GET /metadata includes inactive rows but does not return is_active, and there is no active-only HTTP endpoint.
