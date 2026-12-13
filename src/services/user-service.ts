@@ -52,6 +52,12 @@ export class UserService {
 
     user = await this._userRepository.readByEmail(email);
     if (user) {
+      if (user.is_active === false) {
+        const error = new Error('User account is inactive or unavailable.') as CustomError;
+        error.statusCode = httpStatus.UNAUTHORIZED;
+        throw error;
+      }
+
       await this._userRepository.update(user.user_id!, { google_id: profile.id });
       const linkedUser = await this._userRepository.findUserWithRolesById(user.user_id!);
       if (!linkedUser || linkedUser.is_active === false) {
