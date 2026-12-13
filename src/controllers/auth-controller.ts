@@ -257,7 +257,14 @@ export class AuthController {
         ...(password ? { password_hash: await bcrypt.hash(password, 10) } : {}),
       };
 
-      const user = await this._userService.updateUser(req.currentUser.id, readyToUpdate);
+      const updatedUser = await this._userService.updateUser(req.currentUser.id, readyToUpdate);
+      const user = await this._userService.findUserByIdWithRoles(updatedUser.user_id!);
+      if (!user) {
+        const error = new Error('Updated user could not be reloaded.') as CustomError;
+        error.statusCode = httpStatus.INTERNAL_SERVER_ERROR;
+        throw error;
+      }
+
       const responseObj: UserOutgoingDTO = {
         success: true,
         message: 'User updated successfully!',
