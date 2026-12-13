@@ -65,9 +65,26 @@ const config: IConfig = {
   linkedinClientSecret: process.env.LINKEDIN_CLIENT_SECRET || '',
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173', // My React default port
   redisUrl: process.env.REDIS_URL || 'redis://localhost:6379', // Default Redis URL
-  tokenExpiry: process.env.TOKEN_EXPIRY || '1h',
-  refreshTokenExpiry: process.env.REFRESH_TOKEN_EXPIRY || '1d',
+  tokenExpiry: process.env.TOKEN_EXPIRY || '15m',
+  refreshTokenExpiry: process.env.REFRESH_TOKEN_EXPIRY || '7d',
 };
+
+// Production must never start with example JWT secrets or weak signing keys.
+const defaultJwtSecret = 'supersecretjwtkeythatshouldbeverylongandrandom';
+const defaultRefreshSecret = 'supersecretrefreshjwtokenkeythatshouldbeverylongandrandom';
+
+if (
+  config.nodeEnv === 'production' &&
+  (
+    config.jwtSecret === defaultJwtSecret ||
+    config.refreshTokenSecret === defaultRefreshSecret ||
+    config.jwtSecret.length < 32 ||
+    config.refreshTokenSecret.length < 32 ||
+    config.jwtSecret === config.refreshTokenSecret
+  )
+) {
+  throw new Error('Production requires distinct, randomly generated JWT_SECRET and REFRESH_TOKEN_SECRET values of at least 32 characters.');
+}
 
 // Basic validation for critical environment variables
 if (!config.jwtSecret || config.jwtSecret === 'supersecretjwtkeythatshouldbeverylongandrandom') {
