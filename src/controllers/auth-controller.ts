@@ -1,16 +1,81 @@
 import { Request, Response, NextFunction } from 'express';
 import bcrypt from 'bcryptjs';
-import { generateToken, generateRefreshToken, generateAccessToken, verifyAccessToken, verifyRefreshToken, calculateTokenExpiry } from '#utils/jwt.js';
-import { getSecondsFromConfig, getRemainingSeconds } from '#utils/time-utils.js';
+import {
+  generateRefreshToken,
+  generateAccessToken,
+  verifyAccessToken,
+  verifyRefreshToken,
+  calculateTokenExpiry,
+} from '#utils/jwt.js';
+import { getSecondsFromConfig } from '#utils/time-utils.js';
 import { CustomError } from '#middleware/errorHandler.js';
-import { UserService } from '#services/user-service.js'; // New service
+import { UserService } from '#services/user-service.js';
 import redisClient from '#utils/redis.js';
-
 import config from '#config/index.js';
-import httpStatus from 'http-status'; // Good practice for error codes
-
+import httpStatus from 'http-status';
 import { LoginUserOutgoingDTO, UserOutgoingDTO, UpdateUserIncomingDTO } from './dto/auth-controller.dto.js';
 import { UserCreationDTO, UserUpdateDTO, UserRetrievedDTO } from '../services/dto/user-service.dto.js';
+
+const REFRESH_COOKIE_NAME = 'refreshToken';
+const REFRESH_SESSION_PREFIX = 'refresh_session:';
+const REFRESH_COOKIE_PATH = '/api/v1/auth';
+
+const getCookieValue = (req: Request, name: string): string | undefined => {
+  const cookieHeader = req.headers.cookie;
+  if (!cookieHeader) return undefined;
+
+  for (const cookiePart of cookieHeader.split(';')) {
+    const separatorIndex = cookiePart.indexOf('=');
+    if (separatorIndex < 0) continue;
+
+    const cookieName = cookiePart.slice(0, separatorIndex).trim();
+    if (cookieName !== name) continue;
+
+    const value = cookiePart.slice(separatorIndex + 1).trim();
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return value;
+    }
+  }
+
+  return undefined;
+};
+
+const refreshCookieOptions = () => ({
+  httpOnly: true,
+  secure: config.nodeEnv === 'production',
+  sameSite: 'strict' as const,
+  path: REFRESH_COOKIE_PATH,
+  maxAge: getSecondsFromConfig(config.refreshTokenExpiry) * 1000,
+});
+
+const clearRefreshCookie = (res: Response): void => {
+  res.clearCookie(REFRESH_COOKIE_NAME, {
+    httpOnly: true,
+    secure: config.nodeEnv === 'production',
+    sameSite: 'strict',
+    path: REFRESH_COOKIE_PATH,
+  });
+};
+
+const assertTrustedOrigin = (req: Request): void => {
+  const origin = req.get('origin');
+  if (!origin) return;
+
+  let allowedOrigin: string;
+  try {
+    allowedOrigin = new URL(config.frontendUrl).origin;
+  } catch {
+    throw new Error('FRONTEND_URL must be a valid absolute URL.');
+  }
+
+  if (origin !== allowedOrigin) {
+    const error = new Error('Request origin is not allowed.') as CustomError;
+    error.statusCode = httpStatus.FORBIDDEN;
+    throw error;
+  }
+};
 
 export class AuthController {
   private readonly _userService: UserService;
@@ -22,37 +87,39 @@ export class AuthController {
   public register = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { username, email, password } = req.body;
+      const existingUser = await this._userService.findUserByEmail(email);
 
-      // Check if user already exists
-      const existingUser: UserRetrievedDTO | null = await this._userService.findUserByEmail(email);
       if (existingUser) {
         const error = new Error('User with this email already exists.') as CustomError;
-        error.statusCode = httpStatus.CONFLICT; // 409
+        error.statusCode = httpStatus.CONFLICT;
         throw error;
       }
 
-      // Hash password
-      const hashedPassword: string = await bcrypt.hash(password, 10); // Salt rounds = 10
+      const hashedPassword = await bcrypt.hash(password, 10);
+      const userData: UserCreationDTO = {
+        username,
+        email,
+        password_hash: hashedPassword,
+        is_active: true,
+      };
 
-      const userDataLoad: UserCreationDTO = { username, email, password_hash: hashedPassword, is_active: true };
+      const createdUser = await this._userService.registerUser(userData);
+      const newUser = createdUser.user_id
+        ? await this._userService.findUserByIdWithRoles(createdUser.user_id)
+        : null;
 
-      // Create user
-      const newUser: UserRetrievedDTO = await this._userService.registerUser(userDataLoad);
-
-      // // Generate token (optional, could just return success message)
-      // const token = generateToken({ userId: newUser.user_id! });
       const responseObj: UserOutgoingDTO = {
         success: true,
         message: 'User registered successfully! Please log in.',
         user: {
-          id: newUser.user_id!,
-          username: newUser.username,
-          email: newUser.email,
-          roles: newUser.roles || [],
+          id: createdUser.user_id!,
+          username: createdUser.username,
+          email: createdUser.email,
+          roles: newUser?.roles || [],
         },
       };
 
-      res.status(201).json(responseObj);
+      res.status(httpStatus.CREATED).json(responseObj);
     } catch (error) {
       next(error);
     }
@@ -61,45 +128,41 @@ export class AuthController {
   public login = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { email, password } = req.body;
+      const user = await this._userService.findUserByEmailWithRoles(email);
 
-      const user: UserRetrievedDTO | null = await this._userService.findUserByEmailWithRoles(email);
-      //const user: UserRetrievedDTO | null = await this._userService.findUserByEmail(email);
-      if (!user || !user.password_hash) {
-        // Check for user existence and if they have a password (for traditional login)
+      if (!user || !user.password_hash || user.is_active === false) {
         const error = new Error('Invalid credentials.') as CustomError;
-        error.statusCode = 401; // Unauthorized
+        error.statusCode = httpStatus.UNAUTHORIZED;
         throw error;
       }
 
-      // Compare password
-      const isMatch: boolean = await bcrypt.compare(password, user.password_hash);
+      const isMatch = await bcrypt.compare(password, user.password_hash);
       if (!isMatch) {
         const error = new Error('Invalid credentials.') as CustomError;
-        error.statusCode = 401;
+        error.statusCode = httpStatus.UNAUTHORIZED;
         throw error;
       }
 
-      // Generate token
-      const token: string = generateToken({
+      const payload = {
         userId: user.user_id!,
         username: user.username,
         roles: user.roles?.join(',') || '',
-      });
+      };
+      const accessToken = generateAccessToken(payload);
+      const refresh = generateRefreshToken(payload);
 
-      const timeoutSeconds = getSecondsFromConfig(config.tokenExpiry);
-      console.log(`⌚ Token expiry time in seconds : ${timeoutSeconds}`);
+      await redisClient.set(
+        `${REFRESH_SESSION_PREFIX}${refresh.tokenId}`,
+        user.user_id!,
+        { EX: getSecondsFromConfig(config.refreshTokenExpiry), NX: true }
+      );
 
-      res.cookie('jwtcookie', token, {
-        httpOnly: true,
-        secure: config.nodeEnv === 'production',
-        sameSite: 'strict',
-        maxAge: getSecondsFromConfig(config.tokenExpiry) * 1000, // in milliseconds
-      });
+      res.cookie(REFRESH_COOKIE_NAME, refresh.token, refreshCookieOptions());
 
       const responseObj: LoginUserOutgoingDTO = {
         success: true,
         message: 'Logged in successfully!',
-        token,
+        accessToken,
         user: {
           id: user.user_id!,
           username: user.username,
@@ -108,7 +171,7 @@ export class AuthController {
         },
       };
 
-      res.status(200).json(responseObj);
+      res.status(httpStatus.OK).json(responseObj);
     } catch (error) {
       next(error);
     }
@@ -116,33 +179,37 @@ export class AuthController {
 
   public logout = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      console.log('logout called');
-      // req.user is set by the `authenticate` middleware
-      if (!req.currentUser || !req.currentUser.id) {
-        console.error('No currentUser found in request:', req.currentUser);
-        const error = new Error('User not authenticated. - no currentUser') as CustomError;
-        error.statusCode = 401;
-        throw error;
+      assertTrustedOrigin(req);
+
+      const refreshToken = getCookieValue(req, REFRESH_COOKIE_NAME);
+      if (refreshToken) {
+        try {
+          const decodedRefresh = verifyRefreshToken(refreshToken);
+          await redisClient.getDel(`${REFRESH_SESSION_PREFIX}${decodedRefresh.jti}`);
+        } catch {
+          // Logout is idempotent: invalid, expired or already-revoked cookies are cleared.
+        }
       }
 
-      const token = req.headers.authorization?.split(' ')[1]; // i know its there from isAuthenticated middleware
-      if (!token) {
-        const error = new Error('No token provided for logout.') as CustomError;
-        error.statusCode = 400;
-        throw error;
+      const authorization = req.headers.authorization;
+      const accessToken = authorization?.startsWith('Bearer ')
+        ? authorization.slice('Bearer '.length).trim()
+        : undefined;
+
+      if (accessToken) {
+        try {
+          verifyAccessToken(accessToken);
+          const remainingSeconds = calculateTokenExpiry(accessToken);
+          if (remainingSeconds && remainingSeconds > 0) {
+            await redisClient.set(`blacklist_${accessToken}`, 'true', { EX: remainingSeconds });
+          }
+        } catch {
+          // An expired or invalid access token does not prevent refresh-session logout.
+        }
       }
 
-      // Store token in Redis "blacklist" it
-      const tokenExpiryTime = calculateTokenExpiry(token);
-      await redisClient.set(`blacklist_${token}`, 'true', { EX: tokenExpiryTime ?? getSecondsFromConfig(config.tokenExpiry) });
-      // If using HTTP-only cookies for tokens, you'd clear the cookie here.
-      // For example:
-      res.clearCookie('jwtcookie'); // Assuming your JWT is in a cookie named 'jwtcookie'
-
-      // You might also want to do some logging for audit purposes
-      console.log(`User ${req.currentUser?.id || 'unknown'} logged out.`);
-
-      res.status(200).json({
+      clearRefreshCookie(res);
+      res.status(httpStatus.OK).json({
         success: true,
         message: 'Logged out successfully.',
       });
@@ -153,25 +220,21 @@ export class AuthController {
 
   public getMe = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      console.log('getMe called');
-      // req.user is set by the `authenticate` middleware
-      if (!req.currentUser || !req.currentUser.id) {
-        console.error('No currentUser found in request:', req.currentUser);
-        const error = new Error('User not authenticated. - no currentUser') as CustomError;
-        error.statusCode = 401;
+      if (!req.currentUser?.id) {
+        const error = new Error('User not authenticated.') as CustomError;
+        error.statusCode = httpStatus.UNAUTHORIZED;
         throw error;
       }
 
-      const user: UserRetrievedDTO | null = await this._userService.findUserById(req.currentUser.id);
-      if (!user) {
-        const error = new Error('User not found.') as CustomError;
-        error.statusCode = 404;
+      const user = await this._userService.findUserByIdWithRoles(req.currentUser.id);
+      if (!user || user.is_active === false) {
+        const error = new Error('User not found or inactive.') as CustomError;
+        error.statusCode = httpStatus.NOT_FOUND;
         throw error;
       }
 
-      // Return user data (excluding password)
-      const { password_hash: password, ...userData } = user;
-      res.status(200).json({ success: true, user: userData });
+      const { password_hash: _passwordHash, ...userData } = user;
+      res.status(httpStatus.OK).json({ success: true, user: userData });
     } catch (error) {
       next(error);
     }
@@ -179,27 +242,20 @@ export class AuthController {
 
   public updateMe = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      // req.user is set by the `authenticate` middleware
-      if (!req.currentUser || !req.currentUser.id) {
-        console.error('No currentUser found in request:', req.currentUser);
-        const error = new Error('User not authenticated. - no currentUser') as CustomError;
-        error.statusCode = 401;
+      if (!req.currentUser?.id) {
+        const error = new Error('User not authenticated.') as CustomError;
+        error.statusCode = httpStatus.UNAUTHORIZED;
         throw error;
       }
 
-      const userId = req.currentUser!.id;
       const updateData: UpdateUserIncomingDTO = req.body;
+      const { password, ...profileData } = updateData;
+      const readyToUpdate: UserUpdateDTO = {
+        ...profileData,
+        ...(password ? { password_hash: await bcrypt.hash(password, 10) } : {}),
+      };
 
-      const readyToUpdate: UserUpdateDTO = { ...updateData, password_hash: updateData.password ? await bcrypt.hash(updateData.password, 10) : undefined };
-
-      const user: UserRetrievedDTO = await this._userService.updateUser(userId, readyToUpdate);
-      if (!user) {
-        const error = new Error('User not found.') as CustomError;
-        error.statusCode = 404;
-        throw error;
-      }
-
-
+      const user = await this._userService.updateUser(req.currentUser.id, readyToUpdate);
       const responseObj: UserOutgoingDTO = {
         success: true,
         message: 'User updated successfully!',
@@ -211,7 +267,7 @@ export class AuthController {
         },
       };
 
-      res.status(200).json(responseObj);
+      res.status(httpStatus.OK).json(responseObj);
     } catch (error) {
       next(error);
     }
@@ -219,40 +275,48 @@ export class AuthController {
 
   public googleLoginCallback = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      // The user info should be in req.user set by passport
-      const dbUser = req.user as any; // Adjust type as needed based on your passport setup
-      if (!dbUser) {
+      const passportUser = req.user as UserRetrievedDTO | undefined;
+      if (!passportUser?.user_id || passportUser.is_active === false) {
         const error = new Error('Google authentication failed.') as CustomError;
-        error.statusCode = 401;
+        error.statusCode = httpStatus.UNAUTHORIZED;
         throw error;
       }
-      // Generate token
-      const token: string = generateToken({
-        userId: dbUser.user_id!,
-        username: dbUser.username,
-        roles: dbUser.roles.join(',') || '',
-      });
 
-      res.cookie('jwtcookie', token, {
-        httpOnly: true,
-        secure: config.nodeEnv === 'production',
-        sameSite: 'strict',
-        maxAge: getSecondsFromConfig(config.tokenExpiry) * 1000, // in milliseconds
-      });
+      const user = await this._userService.findUserByIdWithRoles(passportUser.user_id);
+      if (!user || user.is_active === false) {
+        const error = new Error('User account is inactive or unavailable.') as CustomError;
+        error.statusCode = httpStatus.UNAUTHORIZED;
+        throw error;
+      }
 
+      const payload = {
+        userId: user.user_id!,
+        username: user.username,
+        roles: user.roles?.join(',') || '',
+      };
+      const accessToken = generateAccessToken(payload);
+      const refresh = generateRefreshToken(payload);
+
+      await redisClient.set(
+        `${REFRESH_SESSION_PREFIX}${refresh.tokenId}`,
+        user.user_id!,
+        { EX: getSecondsFromConfig(config.refreshTokenExpiry), NX: true }
+      );
+
+      res.cookie(REFRESH_COOKIE_NAME, refresh.token, refreshCookieOptions());
       const responseObj: LoginUserOutgoingDTO = {
         success: true,
         message: 'Logged in with Google successfully!',
-        token,
+        accessToken,
         user: {
-          id: dbUser.user_id!,
-          username: dbUser.username,
-          email: dbUser.email,
-          roles: dbUser.roles || [],
+          id: user.user_id!,
+          username: user.username,
+          email: user.email,
+          roles: user.roles || [],
         },
       };
 
-      res.status(200).json(responseObj);
+      res.status(httpStatus.OK).json(responseObj);
     } catch (error) {
       next(error);
     }
@@ -260,23 +324,69 @@ export class AuthController {
 
   public refreshToken = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const refreshToken = req.cookies?.['refreshToken'] || req.headers['x-refresh-token'];
+      assertTrustedOrigin(req);
+
+      const refreshToken = getCookieValue(req, REFRESH_COOKIE_NAME);
       if (!refreshToken) {
-        const error = new Error('No refresh token provided.') as CustomError;
-        error.statusCode = 401;
+        const error = new Error('Refresh token cookie is missing.') as CustomError;
+        error.statusCode = httpStatus.UNAUTHORIZED;
         throw error;
       }
 
-      const decoded = verifyRefreshToken(refreshToken);
-      const newAccessToken = generateAccessToken({ userId: decoded.userId, username: decoded.username, roles: decoded.roles });
+      let decoded;
+      try {
+        decoded = verifyRefreshToken(refreshToken);
+      } catch {
+        clearRefreshCookie(res);
+        const error = new Error('Invalid or expired refresh token.') as CustomError;
+        error.statusCode = httpStatus.UNAUTHORIZED;
+        throw error;
+      }
 
-      // Optional: Generate a NEW refresh token here for "Rotation"
-      res.json({ accessToken: newAccessToken });
+      // GETDEL makes each refresh token single-use and prevents parallel replay.
+      const sessionUserId = await redisClient.getDel(`${REFRESH_SESSION_PREFIX}${decoded.jti}`);
+      if (!sessionUserId || sessionUserId !== decoded.userId) {
+        clearRefreshCookie(res);
+        const error = new Error('Refresh session is invalid, expired or already used.') as CustomError;
+        error.statusCode = httpStatus.UNAUTHORIZED;
+        throw error;
+      }
+
+      const user = await this._userService.findUserByIdWithRoles(decoded.userId);
+      if (!user || user.is_active === false) {
+        clearRefreshCookie(res);
+        const error = new Error('User account is inactive or unavailable.') as CustomError;
+        error.statusCode = httpStatus.UNAUTHORIZED;
+        throw error;
+      }
+
+      const payload = {
+        userId: user.user_id!,
+        username: user.username,
+        roles: user.roles?.join(',') || '',
+      };
+      const accessToken = generateAccessToken(payload);
+      const rotatedRefresh = generateRefreshToken(payload);
+
+      await redisClient.set(
+        `${REFRESH_SESSION_PREFIX}${rotatedRefresh.tokenId}`,
+        user.user_id!,
+        { EX: getSecondsFromConfig(config.refreshTokenExpiry), NX: true }
+      );
+
+      res.cookie(REFRESH_COOKIE_NAME, rotatedRefresh.token, refreshCookieOptions());
+      res.status(httpStatus.OK).json({
+        success: true,
+        accessToken,
+        user: {
+          id: user.user_id!,
+          username: user.username,
+          email: user.email,
+          roles: user.roles || [],
+        },
+      });
     } catch (error) {
-      //res.status(401).json({ success: false, message: 'Invalid or expired refresh token.' });
-      const _error = new Error('Invalid or expired refresh token.') as CustomError;
-      _error.statusCode = 401;
-      next(_error);
+      next(error);
     }
   };
 }
