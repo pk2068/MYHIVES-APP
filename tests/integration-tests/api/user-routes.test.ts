@@ -1,5 +1,6 @@
 // filepath: tests/integration-tests/api/user-routes.test.ts
 import { describe, it, expect, beforeEach } from 'vitest';
+import { createHash } from 'node:crypto';
 import request from 'supertest';
 import app from '../../../src/appExpressInstance.js';
 import { sequelizeInstance } from '#database/connect.js';
@@ -7,6 +8,7 @@ import { Users } from '#database/models-ts/users.js';
 import { UserRoles } from '#database/models-ts/user-roles.js';
 import { Roles } from '#database/models-ts/roles.js';
 import { seedRolesData } from '#database/seeders/initial-data.js';
+import redisClient from '#utils/redis.js';
 
 describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
   const testUserPayload = {
@@ -227,5 +229,35 @@ describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
       .query({ state: 'untrusted-state-value' });
 
     expect(response.status).toBe(401);
+  });
+
+  it('U12 : should exchange a one-time Google OAuth code cookie and reject replay', async () => {
+    const payload = {
+      username: 'google_exchange_user',
+      email: 'google-exchange@myhives.com',
+      password: 'SecurePassword123!',
+    };
+
+    const registration = await request(app).post('/api/v1/auth/register').send(payload);
+    const userId = registration.body.user.id as string;
+    const code = 'test-google-oauth-code-once';
+    const codeHash = createHash('sha256').update(code).digest('hex');
+
+    await redisClient.set(`google_oauth_code:${codeHash}`, userId, { EX: 60 });
+
+    const exchangeResponse = await request(app)
+      .post('/api/v1/auth/oauth/exchange')
+      .set('Cookie', `googleOAuthCode=${code}`);
+
+    expect(exchangeResponse.status).toBe(200);
+    expect(exchangeResponse.body).toHaveProperty('accessToken');
+    const refreshCookie = (exchangeResponse.headers['set-cookie'] as string[]).find((value) => value.startsWith('refreshToken='));
+    expect(refreshCookie).toBeDefined();
+
+    const replayResponse = await request(app)
+      .post('/api/v1/auth/oauth/exchange')
+      .set('Cookie', `googleOAuthCode=${code}`);
+
+    expect(replayResponse.status).toBe(401);
   });
 });
