@@ -79,16 +79,11 @@ authRouter.post(
 
 authRouter.get('/google-login', passport.authenticate('google', { scope: ['profile', 'email'] }));
 authRouter.get('/google-login/callback', passport.authenticate('google', { session: false }), authController.googleLoginCallback);
-authRouter.get('/refresh-token', authController.refreshToken);
+authRouter.post('/refresh-token', authController.refreshToken);
 
 authRouter.get('/me', isAuthenticated, authorizeRole(['admin', 'vet', 'spectator', 'user']), authController.getMe);
 
-authRouter.post(
-  '/logout',
-  isAuthenticated, // Optional: You might want to ensure only authenticated users can "logout"
-  // Or, if you simply want to provide a path to clear client-side token, it can be without auth.
-  authController.logout
-);
+authRouter.post('/logout', authController.logout);
 
 authRouter.put('/me', isAuthenticated, validate({ body: updateSchema }), authController.updateMe);
 
