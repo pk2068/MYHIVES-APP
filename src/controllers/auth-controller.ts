@@ -78,6 +78,20 @@ const getGoogleCodeKey = (code: string): string => {
   return `${GOOGLE_CODE_PREFIX}${codeHash}`;
 };
 
+const revokeExistingRefreshSession = async (req: Request): Promise<void> => {
+  const existingRefreshToken = getCookieValue(req, REFRESH_COOKIE_NAME);
+  if (!existingRefreshToken) return;
+
+  let decoded: ReturnType<typeof verifyRefreshToken>;
+  try {
+    decoded = verifyRefreshToken(existingRefreshToken);
+  } catch {
+    return;
+  }
+
+  await redisClient.getDel(`${REFRESH_SESSION_PREFIX}${decoded.jti}`);
+};
+
 const clearRefreshCookie = (res: Response): void => {
   res.clearCookie(REFRESH_COOKIE_NAME, {
     httpOnly: true,
@@ -171,6 +185,8 @@ export class AuthController {
         error.statusCode = httpStatus.UNAUTHORIZED;
         throw error;
       }
+
+      await revokeExistingRefreshSession(req);
 
       const payload = {
         userId: user.user_id!,
@@ -446,6 +462,8 @@ export class AuthController {
         error.statusCode = httpStatus.UNAUTHORIZED;
         throw error;
       }
+
+      await revokeExistingRefreshSession(req);
 
       const payload = {
         userId: user.user_id!,
