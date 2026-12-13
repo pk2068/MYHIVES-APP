@@ -30,7 +30,15 @@ export const isAuthenticated = async (req: Request, res: Response, next: NextFun
       throw error;
     }
 
-    const decoded = verifyAccessToken(token);
+    let decoded: ReturnType<typeof verifyAccessToken>;
+    try {
+      decoded = verifyAccessToken(token);
+    } catch {
+      const error = new Error('Invalid or expired access token.') as CustomError;
+      error.statusCode = 401;
+      throw error;
+    }
+
     const user = await userService.findUserByIdWithRoles(decoded.userId);
     if (!user || user.is_active === false) {
       const error = new Error('User account is inactive or unavailable.') as CustomError;
@@ -48,7 +56,11 @@ export const isAuthenticated = async (req: Request, res: Response, next: NextFun
     next();
   } catch (error) {
     const err = error as CustomError;
-    err.statusCode = err.statusCode || 401;
-    next(err);
+    if (err.statusCode) {
+      next(err);
+      return;
+    }
+    // Database/Redis infrastructure failures should remain 5xx, not masquerade as bad credentials.
+    next(error);
   }
 };
