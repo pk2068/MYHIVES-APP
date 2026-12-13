@@ -1,6 +1,7 @@
 // src/routes/authRoutes.ts
 
-import { Router } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
+import { randomBytes } from 'node:crypto';
 
 import Joi from 'joi'; // Import Joi
 import { validate } from '../middleware/validation.js'; // Import your Joi-based validate
@@ -15,6 +16,90 @@ import { isAuthenticated } from '../middleware/auth.js';
 
 import passport from '../config/passport.js';
 import { authorizeRole } from '../middleware/permission.js';
+import redisClient from '../utils/redis.js';
+import config from '../config/index.js';
+import { CustomError } from '../middleware/errorHandler.js';
+
+const GOOGLE_STATE_COOKIE = 'googleOAuthState';
+const GOOGLE_CALLBACK_PATH = '/api/v1/auth/google-login/callback';
+const GOOGLE_STATE_TTL_SECONDS = 300;
+
+const readCookie = (req: Request, name: string): string | undefined => {
+  const header = req.headers.cookie;
+  if (!header) return undefined;
+
+  for (const part of header.split(';')) {
+    const separator = part.indexOf('=');
+    if (separator < 0) continue;
+    if (part.slice(0, separator).trim() !== name) continue;
+
+    const value = part.slice(separator + 1).trim();
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return value;
+    }
+  }
+
+  return undefined;
+};
+
+const googleStateCookieOptions = () => ({
+  httpOnly: true,
+  secure: config.nodeEnv === 'production',
+  sameSite: 'lax' as const,
+  path: GOOGLE_CALLBACK_PATH,
+  maxAge: GOOGLE_STATE_TTL_SECONDS * 1000,
+});
+
+const startGoogleLogin = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const state = randomBytes(32).toString('hex');
+    await redisClient.set(`google_oauth_state:${state}`, '1', {
+      EX: GOOGLE_STATE_TTL_SECONDS,
+      NX: true,
+    });
+
+    res.cookie(GOOGLE_STATE_COOKIE, state, googleStateCookieOptions());
+    passport.authenticate('google', {
+      scope: ['profile', 'email'],
+      state,
+    })(req, res, next);
+  } catch (error) {
+    next(error);
+  }
+};
+
+const validateGoogleOAuthState = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const state = typeof req.query.state === 'string' ? req.query.state : undefined;
+    const stateCookie = readCookie(req, GOOGLE_STATE_COOKIE);
+
+    if (!state || !stateCookie || state !== stateCookie) {
+      const error = new Error('Google OAuth state validation failed.') as CustomError;
+      error.statusCode = 401;
+      throw error;
+    }
+
+    // Consume state once so a callback cannot be replayed.
+    const storedState = await redisClient.getDel(`google_oauth_state:${state}`);
+    if (!storedState) {
+      const error = new Error('Google OAuth state is expired or already used.') as CustomError;
+      error.statusCode = 401;
+      throw error;
+    }
+
+    res.clearCookie(GOOGLE_STATE_COOKIE, {
+      httpOnly: true,
+      secure: config.nodeEnv === 'production',
+      sameSite: 'lax',
+      path: GOOGLE_CALLBACK_PATH,
+    });
+    next();
+  } catch (error) {
+    next(error);
+  }
+};
 
 const authRouter = Router();
 
@@ -77,8 +162,8 @@ authRouter.post(
   authController.login // Call the controller function here
 );
 
-authRouter.get('/google-login', passport.authenticate('google', { scope: ['profile', 'email'] }));
-authRouter.get('/google-login/callback', passport.authenticate('google', { session: false }), authController.googleLoginCallback);
+authRouter.get('/google-login', startGoogleLogin);
+authRouter.get('/google-login/callback', validateGoogleOAuthState, passport.authenticate('google', { session: false }), authController.googleLoginCallback);
 authRouter.post('/refresh-token', authController.refreshToken);
 
 authRouter.get('/me', isAuthenticated, authorizeRole(['admin', 'vet', 'spectator', 'user']), authController.getMe);
