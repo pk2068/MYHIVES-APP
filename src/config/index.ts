@@ -36,6 +36,7 @@ interface IConfig {
   refreshTokenSecret: string;
   googleClientId: string;
   googleClientSecret: string;
+  googleCallbackUrl: string;
   linkedinClientId: string;
   linkedinClientSecret: string;
   frontendUrl: string; // For CORS and OAuth redirects
@@ -61,6 +62,7 @@ const config: IConfig = {
   refreshTokenSecret: process.env.REFRESH_TOKEN_SECRET || 'supersecretrefreshjwtokenkeythatshouldbeverylongandrandom',
   googleClientId: process.env.GOOGLE_CLIENT_ID || 'foobar',
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || 'foobarsecret',
+  googleCallbackUrl: process.env.GOOGLE_CALLBACK_URL || 'http://localhost:3000/api/v1/auth/google-login/callback',
   linkedinClientId: process.env.LINKEDIN_CLIENT_ID || '',
   linkedinClientSecret: process.env.LINKEDIN_CLIENT_SECRET || '',
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173', // My React default port
