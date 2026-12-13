@@ -392,6 +392,8 @@ export class AuthController {
         throw error;
       }
 
+      await revokeExistingRefreshSession(req);
+
       const payload = {
         userId: user.user_id!,
         username: user.username,
@@ -462,8 +464,6 @@ export class AuthController {
         error.statusCode = httpStatus.UNAUTHORIZED;
         throw error;
       }
-
-      await revokeExistingRefreshSession(req);
 
       const payload = {
         userId: user.user_id!,
