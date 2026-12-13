@@ -92,6 +92,15 @@ const revokeExistingRefreshSession = async (req: Request): Promise<void> => {
   await redisClient.getDel(`${REFRESH_SESSION_PREFIX}${decoded.jti}`);
 };
 
+const clearLegacyAccessCookie = (res: Response): void => {
+  res.clearCookie('jwtcookie', {
+    httpOnly: true,
+    secure: config.nodeEnv === 'production',
+    sameSite: 'strict',
+    path: '/',
+  });
+};
+
 const clearRefreshCookie = (res: Response): void => {
   res.clearCookie(REFRESH_COOKIE_NAME, {
     httpOnly: true,
@@ -202,6 +211,8 @@ export class AuthController {
         { EX: getSecondsFromConfig(config.refreshTokenExpiry), NX: true }
       );
 
+      clearLegacyAccessCookie(res);
+      clearLegacyAccessCookie(res);
       res.cookie(REFRESH_COOKIE_NAME, refresh.token, refreshCookieOptions());
 
       const responseObj: LoginUserOutgoingDTO = {
@@ -263,6 +274,7 @@ export class AuthController {
       }
 
       clearRefreshCookie(res);
+      clearLegacyAccessCookie(res);
       res.status(httpStatus.OK).json({
         success: true,
         message: 'Logged out successfully.',
