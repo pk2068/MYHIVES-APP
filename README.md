@@ -120,7 +120,7 @@ Configure `GOOGLE_CALLBACK_URL` to match the callback URL registered in the Goog
 - `REFRESH_TOKEN_SECRET`: separate signing secret for refresh tokens.
 - `TOKEN_EXPIRY`: access-token lifetime; recommended value is `15m`.
 - `REFRESH_TOKEN_EXPIRY`: refresh-token lifetime; default configuration is `7d`.
-- `FRONTEND_URL`: exact frontend origin used by CORS and refresh/logout/OAuth exchange Origin validation.
+- `FRONTEND_URL`: exact frontend origin used by CORS and login/refresh/logout/OAuth exchange Origin validation.
 - `GOOGLE_CALLBACK_URL`: backend Google OAuth callback URL registered with Google.
 
 Production startup rejects missing/default JWT secrets, secrets shorter than 32 characters, and identical access/refresh secrets. Use independently generated random secrets and never commit real environment files.
