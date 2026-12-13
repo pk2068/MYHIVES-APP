@@ -16,7 +16,7 @@ const envFile = process.env.NODE_ENV === 'test' ? '../../.env.test' : '../../.en
 console.log('Using environment file:', envFile);
 
 // Load environment variables from .env file
-const dotEnvConfigObject = dotenv.config({ path: path.resolve(__configDirname, envFile), override: true });
+const dotEnvConfigObject = dotenv.config({ path: path.resolve(__configDirname, envFile), override: false });
 // console.log('dotenv config object:', dotEnvConfigObject);
 // console.log('#############################-');
 // Define the IConfig interface
