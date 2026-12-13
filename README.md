@@ -33,9 +33,9 @@ The server listens on the configured PORT (3000 by default). The API health chec
 
 Environment values are loaded from .env for normal development and .env.test for integration tests. Configure database connection values, Redis, JWT secrets, frontend origin and OAuth credentials in the appropriate local environment file. Do not commit environment files or credentials.
 
-The source currently contains fallback JWT signing secrets for development and emits a warning when those defaults are used. Set JWT_SECRET and REFRESH_TOKEN_SECRET to independent, strong random values before exposing the API beyond local development. Do not treat the fallback values as secure secrets.
+Development configuration contains example fallback JWT signing secrets and emits warnings when they are used. Production startup rejects default, weak or identical JWT signing secrets. Set JWT_SECRET and REFRESH_TOKEN_SECRET to independent, strong random values before deploying.
 
-Important environment variables include PORT, FRONTEND_URL, DATABASE_URL or the DB_* settings, REDIS_URL, JWT_SECRET, REFRESH_TOKEN_SECRET, TOKEN_EXPIRY, REFRESH_TOKEN_EXPIRY, GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.
+Important environment variables include PORT, FRONTEND_URL, DATABASE_URL or the DB_* settings, REDIS_URL, JWT_SECRET, REFRESH_TOKEN_SECRET, TOKEN_EXPIRY, REFRESH_TOKEN_EXPIRY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_CALLBACK_URL.
 
 ## Authentication
 
@@ -90,7 +90,7 @@ Cookie attributes:
 
 The refresh token includes a unique JWT ID (`jti`). On login, the backend stores the corresponding active session in Redis. The frontend calls `POST /auth/refresh-token` when the access token expires, using `credentials: 'include'`. The backend validates the signature and expiry, atomically consumes the old Redis session with Redis `GETDEL`, checks that the account is still active, then issues a new access token and a new refresh token. The new refresh token replaces the cookie. A refresh token is single-use; replaying a token that has already been rotated returns HTTP 401.
 
-The frontend must use credentialed requests for login, refresh and logout, and must send the access token in the Authorization header for protected API requests. The configured `FRONTEND_URL` is checked against the request Origin on refresh and logout. Requests without an Origin header are permitted for non-browser clients.
+The frontend must use credentialed requests for login, refresh and logout, and must send the access token in the Authorization header for protected API requests. The configured `FRONTEND_URL` is checked against the request Origin on login, refresh, logout and OAuth code exchange. Requests without an Origin header are permitted for non-browser clients.
 
 The current cookie policy assumes that frontend and backend are same-site (for example, two localhost ports in development or subdomains of the same registrable domain in production). If they are deployed on different sites, do not simply change cookie settings to `SameSite=None`; introduce and verify a dedicated CSRF protection strategy first.
 
