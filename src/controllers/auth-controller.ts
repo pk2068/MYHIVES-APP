@@ -127,6 +127,7 @@ export class AuthController {
 
   public login = async (req: Request, res: Response, next: NextFunction) => {
     try {
+      assertTrustedOrigin(req);
       const { email, password } = req.body;
       const user = await this._userService.findUserByEmailWithRoles(email);
 
@@ -333,7 +334,7 @@ export class AuthController {
         throw error;
       }
 
-      let decoded;
+      let decoded: ReturnType<typeof verifyRefreshToken>;
       try {
         decoded = verifyRefreshToken(refreshToken);
       } catch {
