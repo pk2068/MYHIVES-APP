@@ -159,6 +159,7 @@ describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
       .set('Cookie', refreshCookie);
 
     expect(refreshAfterLogout.status).toBe(401);
+  });
 
   it('U8 : should reject login for a deactivated user', async () => {
     const payload = {
