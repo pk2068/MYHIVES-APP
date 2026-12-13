@@ -65,7 +65,16 @@ Protected API requests must send:
 
     Authorization: Bearer <access-token>
 
-The frontend should keep the access token in application memory and should not persist it in localStorage or sessionStorage. The API authentication middleware validates the JWT, checks the Redis access-token blacklist, then loads the current user and current roles from PostgreSQL. Therefore, a deactivated user is rejected and role changes take effect on the next protected request.
+The frontend should keep the access token in application memory and should not persist it in localStorage or sessionStorage. Successful login, refresh and Google OAuth exchange responses use this JSON shape (the refresh token is deliberately absent):
+
+    {
+      "success": true,
+      "message": "Logged in successfully!",
+      "accessToken": "<short-lived-access-jwt>",
+      "user": { "id": "<uuid>", "username": "<username>", "email": "<email>", "roles": ["user"] }
+    }
+
+The API authentication middleware validates the JWT, checks the Redis access-token blacklist, then loads the current user and current roles from PostgreSQL. Therefore, a deactivated user is rejected and role changes take effect on the next protected request.
 
 ### Refresh-token session
 
