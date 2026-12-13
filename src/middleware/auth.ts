@@ -23,7 +23,10 @@ export const isAuthenticated = async (req: Request, res: Response, next: NextFun
       throw error;
     }
 
-    const isBlacklisted = await redisClient.get(getAccessTokenBlacklistKey(token));
+    const isBlacklisted =
+      (await redisClient.get(getAccessTokenBlacklistKey(token))) ||
+      // Check the previous key format during rollout so already-revoked tokens stay revoked.
+      (await redisClient.get(`blacklist_${token}`));
     if (isBlacklisted) {
       const error = new Error('This session has expired. Please log in again.') as CustomError;
       error.statusCode = 401;
