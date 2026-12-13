@@ -7,7 +7,6 @@ import { Users } from '#database/models-ts/users.js';
 import { UserRoles } from '#database/models-ts/user-roles.js';
 import { Roles } from '#database/models-ts/roles.js';
 import { seedRolesData } from '#database/seeders/initial-data.js';
-import { generateRefreshToken } from '#utils/jwt.js';
 
 describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
   const testUserPayload = {
@@ -56,7 +55,7 @@ describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
     });
 
     expect(loginResponse.status).toBe(200);
-    expect(loginResponse.body).toHaveProperty('token');
+    expect(loginResponse.body).toHaveProperty('accessToken');
     expect(loginResponse.body.user.email).toBe(testUserPayload.email);
   });
 
@@ -72,7 +71,7 @@ describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
       email: mePayload.email,
       password: mePayload.password,
     });
-    const token = loginRes.body.token;
+    const token = loginRes.body.accessToken;
     const profileRes = await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${token}`);
 
     expect(profileRes.status).toBe(200);
@@ -87,17 +86,68 @@ describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
     expect(response.status).toBe(401);
   });
 
-  it('U6 : should exchange a valid refresh token supplied in the x-refresh-token header', async () => {
-    const refreshToken = generateRefreshToken({
-      userId: '00000000-0000-4000-8000-000000000001',
-      username: 'refresh_test_user',
-      roles: 'user',
+  it('U6 : should rotate a refresh token issued during login and reject replay', async () => {
+    const payload = {
+      username: 'refresh_rotation_user',
+      email: 'refresh-rotation@myhives.com',
+      password: 'SecurePassword123!',
+    };
+
+    await request(app).post('/api/v1/auth/register').send(payload);
+    const loginResponse = await request(app).post('/api/v1/auth/login').send({
+      email: payload.email,
+      password: payload.password,
     });
 
-    const response = await request(app).get('/api/v1/auth/refresh-token')
-      .set('x-refresh-token', refreshToken);
+    expect(loginResponse.status).toBe(200);
+    const initialCookie = (loginResponse.headers['set-cookie'] as string[]).find((value) => value.startsWith('refreshToken='));
+    expect(initialCookie).toBeDefined();
+    const initialRefreshCookie = initialCookie!.split(';')[0];
 
-    expect(response.status).toBe(200);
-    expect(response.body).toHaveProperty('accessToken');
+    const refreshResponse = await request(app)
+      .post('/api/v1/auth/refresh-token')
+      .set('Cookie', initialRefreshCookie);
+
+    expect(refreshResponse.status).toBe(200);
+    expect(refreshResponse.body).toHaveProperty('accessToken');
+    const rotatedCookie = (refreshResponse.headers['set-cookie'] as string[]).find((value) => value.startsWith('refreshToken='));
+    expect(rotatedCookie).toBeDefined();
+    expect(rotatedCookie!.split(';')[0]).not.toBe(initialRefreshCookie);
+
+    const replayResponse = await request(app)
+      .post('/api/v1/auth/refresh-token')
+      .set('Cookie', initialRefreshCookie);
+
+    expect(replayResponse.status).toBe(401);
+  });
+
+  it('U7 : should revoke the refresh session on logout', async () => {
+    const payload = {
+      username: 'logout_test_user',
+      email: 'logout-test@myhives.com',
+      password: 'SecurePassword123!',
+    };
+
+    await request(app).post('/api/v1/auth/register').send(payload);
+    const loginResponse = await request(app).post('/api/v1/auth/login').send({
+      email: payload.email,
+      password: payload.password,
+    });
+
+    const accessToken = loginResponse.body.accessToken as string;
+    const refreshCookie = (loginResponse.headers['set-cookie'] as string[]).find((value) => value.startsWith('refreshToken='))!.split(';')[0];
+
+    const logoutResponse = await request(app)
+      .post('/api/v1/auth/logout')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .set('Cookie', refreshCookie);
+
+    expect(logoutResponse.status).toBe(200);
+
+    const refreshAfterLogout = await request(app)
+      .post('/api/v1/auth/refresh-token')
+      .set('Cookie', refreshCookie);
+
+    expect(refreshAfterLogout.status).toBe(401);
   });
 });
