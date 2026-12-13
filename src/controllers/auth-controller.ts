@@ -212,7 +212,6 @@ export class AuthController {
       );
 
       clearLegacyAccessCookie(res);
-      clearLegacyAccessCookie(res);
       res.cookie(REFRESH_COOKIE_NAME, refresh.token, refreshCookieOptions());
 
       const responseObj: LoginUserOutgoingDTO = {
@@ -420,6 +419,7 @@ export class AuthController {
         { EX: getSecondsFromConfig(config.refreshTokenExpiry), NX: true }
       );
 
+      clearLegacyAccessCookie(res);
       res.cookie(REFRESH_COOKIE_NAME, refresh.token, refreshCookieOptions());
       const responseObj: LoginUserOutgoingDTO = {
         success: true,
