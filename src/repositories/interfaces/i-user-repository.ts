@@ -10,6 +10,7 @@ export interface IUserRepository {
   update(id: string, user: UserUpdateDTO): Promise<[number, UserRetrievedDTO[]]>;
   delete(id: string): Promise<number>;
   findUserWithRoles(email: string): Promise<UserRetrievedDTO | null>;
+  findUserWithRolesById(id: string): Promise<UserRetrievedDTO | null>;
 
   readByGoogleId(googleId: string): Promise<UserRetrievedDTO | null>;
 }
