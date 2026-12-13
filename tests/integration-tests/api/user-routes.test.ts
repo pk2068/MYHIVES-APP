@@ -85,6 +85,8 @@ describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
     const response = await request(app).get('/api/v1/auth/me');
 
     expect(response.status).toBe(401);
+  });
+
   it('U6 : should exchange a valid refresh token supplied in the x-refresh-token header', async () => {
     const refreshToken = generateRefreshToken({
       userId: '00000000-0000-4000-8000-000000000001',
@@ -97,7 +99,5 @@ describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toHaveProperty('accessToken');
-  });
-
   });
 });
