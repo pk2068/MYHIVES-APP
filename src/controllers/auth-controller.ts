@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { createHash, randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import {
   generateRefreshToken,
@@ -20,6 +21,10 @@ import { UserCreationDTO, UserUpdateDTO, UserRetrievedDTO } from '../services/dt
 const REFRESH_COOKIE_NAME = 'refreshToken';
 const REFRESH_SESSION_PREFIX = 'refresh_session:';
 const REFRESH_COOKIE_PATH = '/api/v1/auth';
+const GOOGLE_CODE_COOKIE_NAME = 'googleOAuthCode';
+const GOOGLE_CODE_COOKIE_PATH = '/api/v1/auth/oauth/exchange';
+const GOOGLE_CODE_TTL_SECONDS = 60;
+const GOOGLE_CODE_PREFIX = 'google_oauth_code:';
 
 const getCookieValue = (req: Request, name: string): string | undefined => {
   const cookieHeader = req.headers.cookie;
@@ -50,6 +55,28 @@ const refreshCookieOptions = () => ({
   path: REFRESH_COOKIE_PATH,
   maxAge: getSecondsFromConfig(config.refreshTokenExpiry) * 1000,
 });
+
+const googleCodeCookieOptions = () => ({
+  httpOnly: true,
+  secure: config.nodeEnv === 'production',
+  sameSite: 'strict' as const,
+  path: GOOGLE_CODE_COOKIE_PATH,
+  maxAge: GOOGLE_CODE_TTL_SECONDS * 1000,
+});
+
+const clearGoogleCodeCookie = (res: Response): void => {
+  res.clearCookie(GOOGLE_CODE_COOKIE_NAME, {
+    httpOnly: true,
+    secure: config.nodeEnv === 'production',
+    sameSite: 'strict',
+    path: GOOGLE_CODE_COOKIE_PATH,
+  });
+};
+
+const getGoogleCodeKey = (code: string): string => {
+  const codeHash = createHash('sha256').update(code).digest('hex');
+  return `${GOOGLE_CODE_PREFIX}${codeHash}`;
+};
 
 const clearRefreshCookie = (res: Response): void => {
   res.clearCookie(REFRESH_COOKIE_NAME, {
@@ -302,6 +329,47 @@ export class AuthController {
       }
 
       const user = await this._userService.findUserByIdWithRoles(passportUser.user_id);
+      if (!user || user.is_active === false) {
+        const error = new Error('User account is inactive or unavailable.') as CustomError;
+        error.statusCode = httpStatus.UNAUTHORIZED;
+        throw error;
+      }
+
+      // Keep the authorization code out of the URL and inaccessible to JavaScript.
+      const code = randomBytes(32).toString('base64url');
+      await redisClient.set(getGoogleCodeKey(code), user.user_id!, {
+        EX: GOOGLE_CODE_TTL_SECONDS,
+        NX: true,
+      });
+
+      res.cookie(GOOGLE_CODE_COOKIE_NAME, code, googleCodeCookieOptions());
+      const callbackUrl = new URL('/auth/callback', config.frontendUrl).toString();
+      res.redirect(callbackUrl);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  public exchangeOAuthCode = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      assertTrustedOrigin(req);
+
+      const code = getCookieValue(req, GOOGLE_CODE_COOKIE_NAME);
+      if (!code) {
+        const error = new Error('Google OAuth exchange code is missing.') as CustomError;
+        error.statusCode = httpStatus.UNAUTHORIZED;
+        throw error;
+      }
+
+      clearGoogleCodeCookie(res);
+      const userId = await redisClient.getDel(getGoogleCodeKey(code));
+      if (!userId) {
+        const error = new Error('Google OAuth exchange code is invalid, expired or already used.') as CustomError;
+        error.statusCode = httpStatus.UNAUTHORIZED;
+        throw error;
+      }
+
+      const user = await this._userService.findUserByIdWithRoles(userId);
       if (!user || user.is_active === false) {
         const error = new Error('User account is inactive or unavailable.') as CustomError;
         error.statusCode = httpStatus.UNAUTHORIZED;
