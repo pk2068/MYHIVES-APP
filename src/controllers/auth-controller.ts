@@ -234,7 +234,8 @@ export class AuthController {
         throw error;
       }
 
-      const { password_hash: _passwordHash, ...userData } = user;
+      const userData = { ...user };
+      delete userData.password_hash;
       res.status(httpStatus.OK).json({ success: true, user: userData });
     } catch (error) {
       next(error);
