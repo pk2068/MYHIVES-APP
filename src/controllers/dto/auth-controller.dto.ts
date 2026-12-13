@@ -29,7 +29,7 @@ export type GetMeUserOutgoingDTO = Omit<UserOutgoingDTO, 'pass'>;
 
 // DTO for user login
 export type LoginUserOutgoingDTO = UserOutgoingDTO & {
-  token: string;
+  accessToken: string;
 };
 
 export interface LoginUserIncomingDTO {
