@@ -32,9 +32,9 @@ export class UserService {
   }
 
   public async handleGoogleUser(profile: { id: string; emails?: { value: string; verified: boolean }[]; displayName: string }): Promise<UserRetrievedDTO> {
-    const email = profile.emails?.[0]?.value?.trim().toLowerCase();
+    const email = profile.emails?.find((profileEmail) => profileEmail.verified)?.value?.trim().toLowerCase();
     if (!email) {
-      const error = new Error('Google account did not provide an email address.') as CustomError;
+      const error = new Error('Google account did not provide a verified email address.') as CustomError;
       error.statusCode = httpStatus.UNAUTHORIZED;
       throw error;
     }
