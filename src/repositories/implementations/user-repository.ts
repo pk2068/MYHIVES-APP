@@ -28,6 +28,7 @@ export class UserRepository implements IUserRepository {
           username: userData.username,
           email: userData.email,
           password_hash: userData.password_hash,
+          google_id: userData.google_id,
           is_active: true,
         },
         { transaction: t }
@@ -89,6 +90,21 @@ export class UserRepository implements IUserRepository {
         },
       ],
     });
+    return user ? this.mapUserWithRoles(user) : null;
+  }
+
+  async findUserWithRolesById(id: string): Promise<UserRetrievedDTO | null> {
+    const user = await Users.findByPk(id, {
+      include: [
+        {
+          model: Roles,
+          as: 'roles_association',
+          attributes: ['role_name'],
+          through: { attributes: [] },
+        },
+      ],
+    });
+
     return user ? this.mapUserWithRoles(user) : null;
   }
 
