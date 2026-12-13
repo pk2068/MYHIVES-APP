@@ -237,14 +237,14 @@ export class AuthController {
         throw error;
       }
 
-      const user = await this._userService.findUserByIdWithRoles(req.currentUser.id);
+      const user = await this._userService.findUserById(req.currentUser.id);
       if (!user || user.is_active === false) {
         const error = new Error('User not found or inactive.') as CustomError;
         error.statusCode = httpStatus.NOT_FOUND;
         throw error;
       }
 
-      const userData = { ...user };
+      const userData = { ...user, roles: req.currentUser.roles.split(',').filter(Boolean) };
       delete userData.password_hash;
       res.status(httpStatus.OK).json({ success: true, user: userData });
     } catch (error) {
@@ -268,7 +268,7 @@ export class AuthController {
       };
 
       const updatedUser = await this._userService.updateUser(req.currentUser.id, readyToUpdate);
-      const user = await this._userService.findUserByIdWithRoles(updatedUser.user_id!);
+      const user = await this._userService.findUserById(updatedUser.user_id!);
       if (!user) {
         const error = new Error('Updated user could not be reloaded.') as CustomError;
         error.statusCode = httpStatus.INTERNAL_SERVER_ERROR;
@@ -282,7 +282,7 @@ export class AuthController {
           id: user.user_id!,
           username: user.username,
           email: user.email,
-          roles: user.roles || [],
+          roles: req.currentUser.roles.split(',').filter(Boolean),
         },
       };
 
