@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import jwt, { JwtPayload as JsonWebTokenPayload } from 'jsonwebtoken';
 import config from '../config/index.js';
 
@@ -11,6 +11,11 @@ export interface AuthTokenPayload {
 export interface RefreshTokenPayload extends AuthTokenPayload {
   jti: string;
 }
+
+export const getAccessTokenBlacklistKey = (token: string): string => {
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  return `blacklist_access:${tokenHash}`;
+};
 
 export interface GeneratedRefreshToken {
   token: string;
