@@ -52,7 +52,8 @@ All paths in this table are relative to `/api/v1`.
 | POST | /auth/logout | Public/idempotent | Revoke the refresh session represented by the cookie and blacklist a supplied access token |
 | POST | /auth/refresh-token | Refresh cookie | Rotate the refresh token and issue a new access token |
 | GET | /auth/google-login | Public | Start Google OAuth |
-| GET | /auth/google-login/callback | OAuth callback | Complete Google OAuth and issue access/refresh credentials |
+| GET | /auth/google-login/callback | OAuth callback | Validate Google OAuth state and redirect to the frontend with a short-lived HTTP-only exchange cookie |
+| POST | /auth/oauth/exchange | Short-lived OAuth exchange cookie | Consume the one-time Google OAuth code and issue access/refresh credentials |
 
 Registration requires username, email and password. Passwords must contain at least six characters. Registration creates the user but does not log the user in automatically. A new local or Google account is assigned the default `user` role.
 
@@ -92,13 +93,17 @@ A refresh token that has been rotated, logged out, expired or removed from Redis
 
 ### Google OAuth
 
-The Google OAuth callback uses the same access-token and refresh-session issuance logic as local login. Google-only accounts are assigned the default `user` role, and inactive accounts are rejected. The callback currently returns the login JSON response from the callback endpoint; a dedicated frontend redirect/one-time-code handoff still needs to be implemented before treating Google sign-in as a seamless React SPA flow.
+Google OAuth uses a one-time state value stored in Redis and an HTTP-only state cookie to protect the callback against login-CSRF and callback replay. The callback URL is configured through `GOOGLE_CALLBACK_URL`.
 
-The Google callback URL is currently hard-coded in `src/config/passport.ts` as:
+After Passport verifies the Google profile, the backend requires a verified email, links an existing account by that email or creates a new account with the default `user` role. Inactive accounts are rejected. The backend then creates a short-lived one-time OAuth exchange code, stores its hash in Redis, places the code in a short-lived HTTP-only cookie and redirects the browser to:
+
+    {FRONTEND_URL}/auth/callback
+
+The React callback route should call `POST /api/v1/auth/oauth/exchange` with `credentials: 'include'`. The backend consumes the one-time code, issues an access token in the JSON response and sets the normal HTTP-only refresh cookie. The exchange code is never exposed in the URL or to frontend JavaScript. The frontend should then navigate away from its callback route.
+
+Configure `GOOGLE_CALLBACK_URL` to match the callback URL registered in the Google Cloud OAuth client. The default is the local development callback:
 
     http://localhost:3000/api/v1/auth/google-login/callback
-
-Update the callback URL and the matching Google OAuth client configuration before using Google sign-in outside the local development environment.
 
 ### Authentication environment variables
 
@@ -106,7 +111,8 @@ Update the callback URL and the matching Google OAuth client configuration befor
 - `REFRESH_TOKEN_SECRET`: separate signing secret for refresh tokens.
 - `TOKEN_EXPIRY`: access-token lifetime; recommended value is `15m`.
 - `REFRESH_TOKEN_EXPIRY`: refresh-token lifetime; default configuration is `7d`.
-- `FRONTEND_URL`: exact frontend origin used by CORS and refresh/logout Origin validation.
+- `FRONTEND_URL`: exact frontend origin used by CORS and refresh/logout/OAuth exchange Origin validation.
+- `GOOGLE_CALLBACK_URL`: backend Google OAuth callback URL registered with Google.
 
 Production startup rejects missing/default JWT secrets, secrets shorter than 32 characters, and identical access/refresh secrets. Use independently generated random secrets and never commit real environment files.
 
