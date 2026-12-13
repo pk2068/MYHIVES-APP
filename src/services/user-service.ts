@@ -19,6 +19,10 @@ export class UserService {
     return this._userRepository.findUserWithRoles(email);
   }
 
+  public async findUserByIdWithRoles(id: string): Promise<UserRetrievedDTO | null> {
+    return this._userRepository.findUserWithRolesById(id);
+  }
+
   public async findUserById(id: string): Promise<UserRetrievedDTO | null> {
     return this._userRepository.readById(id);
   }
@@ -28,28 +32,47 @@ export class UserService {
   }
 
   public async handleGoogleUser(profile: { id: string; emails?: { value: string; verified: boolean }[]; displayName: string }): Promise<UserRetrievedDTO> {
-    const _googleId = profile.id;
-    const _email = profile.emails?.[0]?.value || '';
-
-    // 1. Try finding by Google ID
-    let user = await this._userRepository.readByGoogleId(_googleId);
-    if (user) return user;
-
-    // 2. Try finding by Email to link existing account
-    user = await this._userRepository.readByEmail(_email);
-    if (user) {
-      const [count, updatedUsers] = await this._userRepository.update(user.user_id!, { google_id: profile.id });
-      return updatedUsers[0];
+    const email = profile.emails?.[0]?.value?.trim().toLowerCase();
+    if (!email) {
+      const error = new Error('Google account did not provide an email address.') as CustomError;
+      error.statusCode = httpStatus.UNAUTHORIZED;
+      throw error;
     }
 
-    // 3. Create new user if neither exists
-    return this._userRepository.create({
-      email: _email,
+    let user = await this._userRepository.readByGoogleId(profile.id);
+    if (user) {
+      const userWithRoles = await this._userRepository.findUserWithRolesById(user.user_id!);
+      if (!userWithRoles || userWithRoles.is_active === false) {
+        const error = new Error('User account is inactive or unavailable.') as CustomError;
+        error.statusCode = httpStatus.UNAUTHORIZED;
+        throw error;
+      }
+      return userWithRoles;
+    }
+
+    user = await this._userRepository.readByEmail(email);
+    if (user) {
+      await this._userRepository.update(user.user_id!, { google_id: profile.id });
+      const linkedUser = await this._userRepository.findUserWithRolesById(user.user_id!);
+      if (!linkedUser || linkedUser.is_active === false) {
+        const error = new Error('User account is inactive or unavailable.') as CustomError;
+        error.statusCode = httpStatus.UNAUTHORIZED;
+        throw error;
+      }
+      return linkedUser;
+    }
+
+    const createdUser = await this._userRepository.createWithDefaultRole({
+      email,
       username: profile.displayName,
-      google_id: _googleId,
-      password_hash: '', // Google users might not have a local password initially
+      google_id: profile.id,
+      password_hash: '',
       is_active: true,
-    });
+    }, 'user');
+
+    const userWithRoles = await this._userRepository.findUserWithRolesById(createdUser.user_id!);
+    if (!userWithRoles) throw new Error('Failed to load the newly created Google user.');
+    return userWithRoles;
   }
 
   public async createUser(userData: UserCreationDTO): Promise<UserRetrievedDTO> {
