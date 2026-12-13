@@ -41,54 +41,74 @@ Important environment variables include PORT, FRONTEND_URL, DATABASE_URL or the 
 
 ### Authentication endpoints
 
-All paths in this table are relative to /api/v1.
+All paths in this table are relative to `/api/v1`.
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
 | POST | /auth/register | Public | Register a local user |
-| POST | /auth/login | Public | Authenticate with email and password |
+| POST | /auth/login | Public | Authenticate with email and password; issue access and refresh tokens |
 | GET | /auth/me | Authenticated | Retrieve the current user's profile |
 | PUT | /auth/me | Authenticated | Update the current user's profile |
-| POST | /auth/logout | Authenticated | Blacklist the current bearer token and clear the jwtcookie cookie |
-| GET | /auth/refresh-token | Incomplete; see below | Attempt to exchange a refresh token for a new access token |
+| POST | /auth/logout | Public/idempotent | Revoke the refresh session represented by the cookie and blacklist a supplied access token |
+| POST | /auth/refresh-token | Refresh cookie | Rotate the refresh token and issue a new access token |
 | GET | /auth/google-login | Public | Start Google OAuth |
-| GET | /auth/google-login/callback | OAuth callback | Complete Google OAuth and return the login response |
+| GET | /auth/google-login/callback | OAuth callback | Complete Google OAuth and issue access/refresh credentials |
 
-Registration requires username, email and password. Passwords must contain at least six characters. Registration creates the user but does not log the user in automatically.
+Registration requires username, email and password. Passwords must contain at least six characters. Registration creates the user but does not log the user in automatically. A new local or Google account is assigned the default `user` role.
 
-A successful local login returns a JSON response containing success, message, token and user. The same access token is also set in an HTTP-only cookie named jwtcookie. The cookie uses SameSite=Strict, is configured as secure in production and uses the configured token expiry.
+### Access-token authentication
 
-### Bearer token requirement
+A successful local login returns a JSON response containing `success`, `message`, `accessToken` and `user`. The access token is short-lived; the default configured lifetime is 15 minutes. It is returned only in the response body and is not stored in a cookie.
 
-Protected API requests must currently send the access token in the Authorization header:
+Protected API requests must send:
 
     Authorization: Bearer <access-token>
 
-The isAuthenticated middleware reads the Authorization header only. It does not read the jwtcookie cookie. Therefore, the presence of the cookie does not authenticate a protected API request by itself.
+The frontend should keep the access token in application memory and should not persist it in localStorage or sessionStorage. The API authentication middleware validates the JWT, checks the Redis access-token blacklist, then loads the current user and current roles from PostgreSQL. Therefore, a deactivated user is rejected and role changes take effect on the next protected request.
 
-Logout also requires the bearer token in the Authorization header. The middleware checks Redis for a blacklisted token; logout adds the current token to that blacklist and clears jwtcookie.
+### Refresh-token session
 
-The GET /auth/me endpoint returns the authenticated user's profile without the password hash. PUT /auth/me accepts optional username, email and password fields; a supplied password must contain at least six characters.
+Login also issues a separate refresh JWT. The refresh token is stored only in an HTTP-only cookie named `refreshToken`; it is not returned in the JSON body and must not be read by frontend JavaScript.
 
-### Refresh-token endpoint status
+Cookie attributes:
 
-GET /auth/refresh-token is present in the router, but the refresh-token flow is not complete and should not be used by the frontend yet.
+- `HttpOnly`: JavaScript cannot read the refresh token.
+- `SameSite=Strict`: the browser restricts cross-site cookie sending.
+- `Secure`: enabled in production.
+- `Path=/api/v1/auth`: the cookie is sent only to authentication endpoints.
+- Expiration: controlled by `REFRESH_TOKEN_EXPIRY` (default configuration: 7 days).
 
-The controller expects a separate refresh JWT signed with REFRESH_TOKEN_SECRET, supplied as a refreshToken cookie or through the x-refresh-token request header. However:
+The refresh token includes a unique JWT ID (`jti`). On login, the backend stores the corresponding active session in Redis. The frontend calls `POST /auth/refresh-token` when the access token expires, using `credentials: 'include'`. The backend validates the signature and expiry, atomically consumes the old Redis session with Redis `GETDEL`, checks that the account is still active, then issues a new access token and a new refresh token. The new refresh token replaces the cookie. A refresh token is single-use; replaying a token that has already been rotated returns HTTP 401.
 
-- Local login and Google login currently issue an access token only; they do not issue a separate refresh token.
-- The login cookie named jwtcookie contains the access token, not a refresh token.
-- The Express application does not currently register cookie-parser, so req.cookies is not populated for the refresh-token controller.
+The frontend must use credentialed requests for login, refresh and logout, and must send the access token in the Authorization header for protected API requests. The configured `FRONTEND_URL` is checked against the request Origin on refresh and logout. Requests without an Origin header are permitted for non-browser clients.
 
-A complete refresh flow still needs a defined refresh-token issuance and storage strategy, cookie parsing (if cookie transport is retained), and token rotation/revocation behavior.
+The current cookie policy assumes that frontend and backend are same-site (for example, two localhost ports in development or subdomains of the same registrable domain in production). If they are deployed on different sites, do not simply change cookie settings to `SameSite=None`; introduce and verify a dedicated CSRF protection strategy first.
 
-### Google OAuth note
+### Logout and revocation
 
-The Google OAuth callback URL is currently hard-coded in src/config/passport.ts as:
+`POST /auth/logout` is idempotent and does not require an unexpired access token. It attempts to revoke the refresh session identified by the HTTP-only cookie, blacklists a valid supplied bearer access token in Redis until its expiry, clears the refresh cookie using the same path and attributes, and returns success. This allows a user to log out even after the access token has expired.
+
+A refresh token that has been rotated, logged out, expired or removed from Redis cannot be used to obtain another access token.
+
+### Google OAuth
+
+The Google OAuth callback uses the same access-token and refresh-session issuance logic as local login. Google-only accounts are assigned the default `user` role, and inactive accounts are rejected. The callback currently returns the login JSON response from the callback endpoint; a dedicated frontend redirect/one-time-code handoff still needs to be implemented before treating Google sign-in as a seamless React SPA flow.
+
+The Google callback URL is currently hard-coded in `src/config/passport.ts` as:
 
     http://localhost:3000/api/v1/auth/google-login/callback
 
-Update the callback URL and the matching Google OAuth client configuration before using Google sign-in outside the local development environment. The callback currently returns the login JSON response rather than redirecting to a frontend route.
+Update the callback URL and the matching Google OAuth client configuration before using Google sign-in outside the local development environment.
+
+### Authentication environment variables
+
+- `JWT_SECRET`: signing secret for access tokens.
+- `REFRESH_TOKEN_SECRET`: separate signing secret for refresh tokens.
+- `TOKEN_EXPIRY`: access-token lifetime; recommended value is `15m`.
+- `REFRESH_TOKEN_EXPIRY`: refresh-token lifetime; default configuration is `7d`.
+- `FRONTEND_URL`: exact frontend origin used by CORS and refresh/logout Origin validation.
+
+Production startup rejects missing/default JWT secrets, secrets shorter than 32 characters, and identical access/refresh secrets. Use independently generated random secrets and never commit real environment files.
 
 ## Roles and access rules
 
