@@ -1,5 +1,5 @@
 import { createClient } from 'redis';
-import config from '../config/index.js'; // Use your central config [cite: 711]
+import config from '../config/index.js';
 
 const redisClient = createClient({
   url: config.redisUrl,
@@ -7,23 +7,39 @@ const redisClient = createClient({
 
 redisClient.on('error', (err) => console.error('Redis Client Error', err));
 
-export const connectRedis = async () => {
+export const connectRedis = async (): Promise<void> => {
+  if (redisClient.isOpen) {
+    return;
+  }
+
   try {
     await redisClient.connect();
-    console.log('✅ Redis connected successfully');
-  } catch (err) {
-    console.error('❌ Redis connection failed:', err);
-    // In production, you might want to process.exit(1) here if Redis is critical
+    await redisClient.ping();
+    console.log('✅ Redis connected and health check passed.');
+  } catch (error) {
+    console.error('❌ Redis connection or health check failed:', error);
+
+    // Redis is required for refresh sessions, token revocation and OAuth state.
+    // Do not allow the API to start in a partially functional authentication state.
+    if (redisClient.isOpen) {
+      try {
+        await redisClient.quit();
+      } catch {
+        // Preserve the original connection/health-check error.
+      }
+    }
+
+    throw error;
   }
 };
 
-export const disconnectRedis = async () => {
-  try {
-    await redisClient.quit();
-    console.log('✅ Redis disconnected successfully');
-  } catch (err) {
-    console.error('❌ Redis disconnection failed:', err);
+export const disconnectRedis = async (): Promise<void> => {
+  if (!redisClient.isOpen) {
+    return;
   }
+
+  await redisClient.quit();
+  console.log('✅ Redis disconnected successfully');
 };
 
 export default redisClient;
