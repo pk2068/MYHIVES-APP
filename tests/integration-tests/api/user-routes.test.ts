@@ -220,4 +220,12 @@ describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
 
     expect(response.status).toBe(403);
   });
+
+  it('U11 : should reject a Google OAuth callback without a matching state cookie', async () => {
+    const response = await request(app)
+      .get('/api/v1/auth/google-login/callback')
+      .query({ state: 'untrusted-state-value' });
+
+    expect(response.status).toBe(401);
+  });
 });
