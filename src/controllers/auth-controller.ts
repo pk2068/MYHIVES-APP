@@ -184,11 +184,15 @@ export class AuthController {
 
       const refreshToken = getCookieValue(req, REFRESH_COOKIE_NAME);
       if (refreshToken) {
+        let decodedRefresh: ReturnType<typeof verifyRefreshToken> | undefined;
         try {
-          const decodedRefresh = verifyRefreshToken(refreshToken);
-          await redisClient.getDel(`${REFRESH_SESSION_PREFIX}${decodedRefresh.jti}`);
+          decodedRefresh = verifyRefreshToken(refreshToken);
         } catch {
-          // Logout is idempotent: invalid, expired or already-revoked cookies are cleared.
+          // Invalid, expired or already-revoked cookies are cleared idempotently.
+        }
+        if (decodedRefresh) {
+          // Redis failures must propagate; never report successful logout if revocation failed.
+          await redisClient.getDel(`${REFRESH_SESSION_PREFIX}${decodedRefresh.jti}`);
         }
       }
 
@@ -198,14 +202,19 @@ export class AuthController {
         : undefined;
 
       if (accessToken) {
+        let isValidAccessToken = false;
         try {
           verifyAccessToken(accessToken);
+          isValidAccessToken = true;
+        } catch {
+          // An expired or invalid access token does not prevent refresh-session logout.
+        }
+
+        if (isValidAccessToken) {
           const remainingSeconds = calculateTokenExpiry(accessToken);
           if (remainingSeconds && remainingSeconds > 0) {
             await redisClient.set(`blacklist_${accessToken}`, 'true', { EX: remainingSeconds });
           }
-        } catch {
-          // An expired or invalid access token does not prevent refresh-session logout.
         }
       }
 
