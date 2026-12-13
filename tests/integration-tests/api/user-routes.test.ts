@@ -147,6 +147,11 @@ describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
 
     expect(logoutResponse.status).toBe(200);
 
+    const profileAfterLogout = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${accessToken}`);
+    expect(profileAfterLogout.status).toBe(401);
+
     const refreshAfterLogout = await request(app)
       .post('/api/v1/auth/refresh-token')
       .set('Cookie', refreshCookie);
