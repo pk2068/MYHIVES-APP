@@ -10,6 +10,30 @@ import { Roles } from '#database/models-ts/roles.js';
 import { seedRolesData } from '#database/seeders/initial-data.js';
 import redisClient from '#utils/redis.js';
 
+
+/**
+ * Supertest's response header typings can expose Set-Cookie as a string,
+ * while Node may return multiple Set-Cookie header values as an array.
+ * Normalize both forms without an unsafe type assertion.
+ */
+const findSetCookie = (headers: unknown, cookieName: string): string | undefined => {
+  if (typeof headers !== 'object' || headers === null) {
+    return undefined;
+  }
+
+  const setCookieHeader = (headers as Record<string, unknown>)['set-cookie'];
+  const cookieHeaders = Array.isArray(setCookieHeader)
+    ? setCookieHeader
+    : typeof setCookieHeader === 'string'
+      ? [setCookieHeader]
+      : [];
+
+  return cookieHeaders.find(
+    (value): value is string =>
+      typeof value === 'string' && value.startsWith(`${cookieName}=`),
+  );
+};
+
 describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
   const testUserPayload = {
     username: 'api_beekeeper',
@@ -59,7 +83,7 @@ describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
     expect(loginResponse.status).toBe(200);
     expect(loginResponse.body).toHaveProperty('accessToken');
     expect(loginResponse.body.user.email).toBe(testUserPayload.email);
-    const refreshCookie = (loginResponse.headers['set-cookie'] as string[]).find((value) => value.startsWith('refreshToken='));
+    const refreshCookie = findSetCookie(loginResponse.headers, 'refreshToken');
     expect(refreshCookie).toContain('HttpOnly');
     expect(refreshCookie).toContain('SameSite=Strict');
   });
@@ -105,7 +129,7 @@ describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
     });
 
     expect(loginResponse.status).toBe(200);
-    const initialCookie = (loginResponse.headers['set-cookie'] as string[]).find((value) => value.startsWith('refreshToken='));
+    const initialCookie = findSetCookie(loginResponse.headers, 'refreshToken');
     expect(initialCookie).toBeDefined();
     const initialRefreshCookie = initialCookie!.split(';')[0];
 
@@ -115,7 +139,7 @@ describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
 
     expect(refreshResponse.status).toBe(200);
     expect(refreshResponse.body).toHaveProperty('accessToken');
-    const rotatedCookie = (refreshResponse.headers['set-cookie'] as string[]).find((value) => value.startsWith('refreshToken='));
+    const rotatedCookie = findSetCookie(refreshResponse.headers, 'refreshToken');
     expect(rotatedCookie).toBeDefined();
     expect(rotatedCookie!.split(';')[0]).not.toBe(initialRefreshCookie);
 
@@ -140,7 +164,7 @@ describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
     });
 
     const accessToken = loginResponse.body.accessToken as string;
-    const refreshCookie = (loginResponse.headers['set-cookie'] as string[]).find((value) => value.startsWith('refreshToken='))!.split(';')[0];
+    const refreshCookie = findSetCookie(loginResponse.headers, 'refreshToken')!.split(';')[0];
 
     const logoutResponse = await request(app)
       .post('/api/v1/auth/logout')
@@ -214,7 +238,7 @@ describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
       email: payload.email,
       password: payload.password,
     });
-    const refreshCookie = (loginResponse.headers['set-cookie'] as string[]).find((value) => value.startsWith('refreshToken='))!.split(';')[0];
+    const refreshCookie = findSetCookie(loginResponse.headers, 'refreshToken')!.split(';')[0];
 
     const response = await request(app)
       .post('/api/v1/auth/refresh-token')
@@ -252,7 +276,7 @@ describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
 
     expect(exchangeResponse.status).toBe(200);
     expect(exchangeResponse.body).toHaveProperty('accessToken');
-    const refreshCookie = (exchangeResponse.headers['set-cookie'] as string[]).find((value) => value.startsWith('refreshToken='));
+    const refreshCookie = findSetCookie(exchangeResponse.headers, 'refreshToken');
     expect(refreshCookie).toBeDefined();
 
     const replayResponse = await request(app)
