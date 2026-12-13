@@ -83,9 +83,11 @@ Login rejects inactive users. Every protected request loads the current user and
 
 ## Google OAuth
 
-Google OAuth currently uses Passport to authenticate the Google profile. The service requires a verified email, links an existing account by that email or creates a new account with the default `user` role. The callback issues the same access/refresh credentials as local login.
+Google OAuth uses a one-time state value stored in Redis and an HTTP-only `googleOAuthState` cookie (`SameSite=Lax`) to validate the callback and prevent callback replay. Passport then authenticates the Google profile. The service requires a verified email, links an existing account by that email or creates a new account with the default `user` role. Inactive accounts are rejected.
 
-The callback still returns a JSON response rather than redirecting to a React route with a one-time handoff. A dedicated SPA callback/exchange flow remains to be implemented before Google sign-in can be treated as a complete React frontend experience. The callback URL is currently hard-coded in `src/config/passport.ts` for local development.
+After successful authentication, the callback creates a short-lived one-time code, stores its hash in Redis, sets the code in an HTTP-only `googleOAuthCode` cookie and redirects to `{FRONTEND_URL}/auth/callback`. The React callback route should call `POST /api/v1/auth/oauth/exchange` with credentials included. The API consumes the one-time code and returns an access token while setting the normal refresh-token cookie. The exchange code is not exposed in a URL or to frontend JavaScript.
+
+The backend callback URL is configured with `GOOGLE_CALLBACK_URL` and must match the URL registered in the Google Cloud OAuth client. The frontend and backend must remain same-site for the current Strict refresh and exchange cookie policy.
 
 ## Environment variables
 
@@ -94,5 +96,6 @@ The callback still returns a JSON response rather than redirecting to a React ro
 - `TOKEN_EXPIRY`: access-token lifetime (recommended: `15m`).
 - `REFRESH_TOKEN_EXPIRY`: refresh-token lifetime (default configuration: `7d`).
 - `FRONTEND_URL`: frontend origin used by CORS and Origin validation.
+- `GOOGLE_CALLBACK_URL`: backend Google OAuth callback URL registered with Google.
 
 Production startup rejects default/example secrets, secrets shorter than 32 characters and identical access/refresh secrets. Use independently generated random values and do not commit real environment files.
