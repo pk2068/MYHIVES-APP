@@ -164,6 +164,7 @@ authRouter.post(
 
 authRouter.get('/google-login', startGoogleLogin);
 authRouter.get('/google-login/callback', validateGoogleOAuthState, passport.authenticate('google', { session: false }), authController.googleLoginCallback);
+authRouter.post('/oauth/exchange', authController.exchangeOAuthCode);
 authRouter.post('/refresh-token', authController.refreshToken);
 
 authRouter.get('/me', isAuthenticated, authorizeRole(['admin', 'vet', 'spectator', 'user']), authController.getMe);
