@@ -464,6 +464,7 @@ export class AuthController {
       res.cookie(REFRESH_COOKIE_NAME, rotatedRefresh.token, refreshCookieOptions());
       res.status(httpStatus.OK).json({
         success: true,
+        message: 'Access token refreshed successfully.',
         accessToken,
         user: {
           id: user.user_id!,
