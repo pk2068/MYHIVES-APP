@@ -10,6 +10,9 @@ import { Major_inspections } from '#database/models-ts/major-inspections.js';
 import { Hive_inspections } from '#database/models-ts/hive-inspections.js';
 import { Colony_health_statuses } from '#database/models-ts/colony-health-statuses.js';
 import { Queen_statuses } from '#database/models-ts/queen-statuses.js';
+import { Roles } from '#database/models-ts/roles.js';
+import { Queen_cell_statuses } from '#database/models-ts/queen-cell-statuses.js';
+import { Varroa_treatments } from '#database/models-ts/varroa-treatments.js';
 
 interface MigrationRow {
   name: string;
@@ -87,6 +90,12 @@ describe('database migrations and lookup bootstrap', () => {
   it('seeds the canonical queen status and never seeds the temporary name', async () => {
     await seedInitialData();
     await seedInitialData();
+
+    expect(await Roles.count()).toBe(4);
+    expect(await Colony_health_statuses.count()).toBe(5);
+    expect(await Queen_statuses.count()).toBe(8);
+    expect(await Queen_cell_statuses.count()).toBe(6);
+    expect(await Varroa_treatments.count()).toBe(7);
 
     const rows = await sequelizeInstance.query<{ status_name: string; count: string }>(
       `SELECT status_name, COUNT(*)::text AS count
