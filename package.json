@@ -41,7 +41,9 @@
     "db:migrate": "tsx src/database/migrate-cli.ts up",
     "db:migrate:undo": "tsx src/database/migrate-cli.ts down",
     "db:seed:lookups": "tsx src/database/seeders/seed-lookups.ts",
-    "db:seed:admin": "tsx src/database/seeders/create-admin.ts"
+    "db:seed:admin": "tsx src/database/seeders/create-admin.ts",
+    "db:migrate:prod": "node dist/database/migrate-cli.js up",
+    "db:migrate:undo:prod": "node dist/database/migrate-cli.js down"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
