@@ -46,12 +46,3 @@ export async function up({ sequelize, transaction }: MigrationContext): Promise<
   );
 }
 
-/**
- * Deliberately irreversible: when duplicate lookup rows are merged, original
- * references cannot be reconstructed reliably during rollback.
- */
-export async function down(): Promise<void> {
-  throw new Error(
-    'Migration 202612140002 is irreversible: legacy queen status references were normalized.',
-  );
-}
