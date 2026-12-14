@@ -61,7 +61,7 @@ export class Hive_inspections extends Model<hive_inspectionsAttributes, hive_ins
   //   })
   //   hive?: hives; // Property to hold the associated hive
 
-  @Column({ type: DataType.TIME, allowNull: false })
+  @Column({ type: DataType.STRING(5), allowNull: false })
   declare public inspection_time: string;
 
   @Column({ type: DataType.INTEGER, allowNull: false })
