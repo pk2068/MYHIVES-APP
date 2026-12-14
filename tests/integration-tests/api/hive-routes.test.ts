@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import app from '../../../src/appExpressInstance.js';
 import { sequelizeInstance } from '#database/connect.js';
+import { resetDatabase } from '../reset-database.js';
 import { seedInitialData } from '#database/seeders/initial-data.js';
 import { Users } from '#database/models-ts/users.js';
 import { Roles } from '#database/models-ts/roles.js';
@@ -83,7 +84,7 @@ const createHive = async (locationId: string, hiveName: string): Promise<string>
 const hivesUrl = (locationId: string): string => `/api/v1/locations/${locationId}/hives`;
 
 beforeAll(async () => {
-  await sequelizeInstance.sync({ force: true });
+  await resetDatabase();
   await seedInitialData();
 
   await createPrincipal('owner', 'user');
