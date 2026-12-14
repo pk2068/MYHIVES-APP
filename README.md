@@ -393,12 +393,10 @@ Response envelopes are not yet fully uniform across all controllers. Some endpoi
 Database commands:
 
     npm run db:migrate
-    npm run db:migrate:prod
     npm run db:seed:lookups
     npm run db:seed:admin
 
-- `db:migrate` applies pending, versioned schema migrations.
-- `db:migrate:prod` runs the compiled migration runner from `dist` after `npm run build`.
+- `db:migrate` applies pending, versioned schema migrations. Run it from the source/build environment with the project's development dependencies installed, as part of the controlled release step before starting the API.
 
 Migrations are forward-only. The queen-status normalization migration can merge foreign-key references and cannot be reversed safely. Recover from an unwanted migration using a verified database backup and a planned forward correction; do not rely on destructive schema rollback.
 - `db:seed:lookups` idempotently creates the four lookup groups and four application roles.
