@@ -30,15 +30,13 @@ export class Locations extends Model<locationsAttributes, locationsAttributes> i
   })
   declare public location_id?: string;
 
+  @Index({ name: 'uq_locations_user_name', unique: true })
   @ForeignKey(() => Users)
-  @Column({
-    type: DataType.UUID,
-  })
+  @Column({ type: DataType.UUID, allowNull: false })
   declare public user_id: string;
 
-  @Column({
-    type: DataType.STRING(255),
-  })
+  @Index({ name: 'uq_locations_user_name', unique: true })
+  @Column({ type: DataType.STRING(255), allowNull: false })
   declare public name: string;
 
   @Column({
