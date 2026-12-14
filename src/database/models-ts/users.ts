@@ -29,9 +29,7 @@ export class Users extends Model<IUsersAttributes, IUsersAttributes> implements 
   })
   declare public user_id?: string;
 
-  @Column({
-    type: DataType.STRING(255),
-  })
+  @Column({ type: DataType.STRING(255), allowNull: false, unique: true })
   declare public username: string;
 
   @Column({
@@ -40,21 +38,13 @@ export class Users extends Model<IUsersAttributes, IUsersAttributes> implements 
   })
   declare public password_hash?: string;
 
-  @Column({
-    type: DataType.STRING(255),
-  })
+  @Column({ type: DataType.STRING(255), allowNull: false, unique: true })
   declare public email: string;
 
-  @Column({
-    allowNull: true,
-    type: DataType.STRING(255),
-  })
+  @Column({ allowNull: true, type: DataType.STRING(255), unique: true })
   declare public google_id?: string;
 
-  @Column({
-    allowNull: true,
-    type: DataType.STRING(255),
-  })
+  @Column({ allowNull: true, type: DataType.STRING(255), unique: true })
   declare public linkedin_id?: string;
 
   @Column({
