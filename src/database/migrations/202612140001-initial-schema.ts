@@ -1,10 +1,17 @@
-import { Sequelize, Transaction } from 'sequelize';
+import type { Sequelize, Transaction } from 'sequelize';
 
 export interface MigrationContext {
   sequelize: Sequelize;
   transaction: Transaction;
 }
 
+/**
+ * Creates the schema represented by the current Sequelize models.
+ *
+ * This migration is intended for a new, empty database. Existing populated
+ * databases must be backed up and baselined deliberately; do not mark this
+ * migration as applied without verifying their schema first.
+ */
 const statements = [
   `CREATE EXTENSION IF NOT EXISTS pgcrypto`,
   `CREATE TABLE users (
@@ -32,7 +39,7 @@ const statements = [
     latitude NUMERIC(9,6),
     longitude NUMERIC(9,6),
     country VARCHAR(100),
-    notes TEXT,
+    notes VARCHAR(255),
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -88,72 +95,7 @@ const statements = [
     hive_inspection_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     major_inspection_id UUID NOT NULL REFERENCES major_inspections(major_inspection_id) ON UPDATE CASCADE ON DELETE CASCADE,
     hive_id UUID NOT NULL REFERENCES hives(hive_id) ON UPDATE CASCADE ON DELETE CASCADE,
-    inspection_time VARCHAR(5) NOT NULL CHECK (inspection_time ~ '^(?:[0-9]|[01][0-9]|2[0-3]):[0-5][0-9]
-    colony_health_status_id INTEGER NOT NULL REFERENCES colony_health_statuses(status_id) ON UPDATE CASCADE ON DELETE RESTRICT,
-    num_chambers INTEGER NOT NULL,
-    brood_frames_count INTEGER,
-    brood_percentage INTEGER,
-    queen_status_id INTEGER NOT NULL REFERENCES queen_statuses(status_id) ON UPDATE CASCADE ON DELETE RESTRICT,
-    approx_honey_weight_kg NUMERIC(8,2),
-    drone_comb_frames_count INTEGER,
-    drone_comb_percentage NUMERIC(3,0),
-    sugar_feed_added BOOLEAN NOT NULL DEFAULT FALSE,
-    sugar_feed_quantity_kg NUMERIC(8,2),
-    brood_chambers_count INTEGER NOT NULL,
-    supers_count INTEGER NOT NULL,
-    queen_excluder_present BOOLEAN NOT NULL DEFAULT FALSE,
-    num_varroa_mites_found INTEGER,
-    varroa_treatment_id INTEGER REFERENCES varroa_treatments(treatment_id) ON UPDATE CASCADE ON DELETE SET NULL,
-    varroa_treatment_dosage VARCHAR(255),
-    raising_new_queen BOOLEAN NOT NULL DEFAULT FALSE,
-    queen_cell_age_days INTEGER,
-    queen_cell_status_id INTEGER REFERENCES queen_cell_statuses(status_id) ON UPDATE CASCADE ON DELETE SET NULL,
-    other_notes TEXT,
-    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT uq_hive_inspections_major_hive UNIQUE (major_inspection_id, hive_id)
-  )`,
-  `CREATE INDEX idx_locations_lat_lon ON locations(latitude, longitude)`,
-  `CREATE INDEX idx_hive_inspections_hive_id ON hive_inspections(hive_id)`,
-  `CREATE OR REPLACE FUNCTION update_updated_at_column()
-    RETURNS TRIGGER AS $$
-    BEGIN
-      NEW.updated_at = CURRENT_TIMESTAMP;
-      RETURN NEW;
-    END;
-    $$ LANGUAGE plpgsql`,
-  ...['users', 'locations', 'hives', 'major_inspections', 'hive_inspections'].map(
-    (table) => `CREATE TRIGGER trg_${table}_updated_at
-      BEFORE UPDATE ON ${table}
-      FOR EACH ROW EXECUTE FUNCTION update_updated_at_column()`,
-  ),
-];
-
-export async function up({ sequelize, transaction }: MigrationContext): Promise<void> {
-  for (const statement of statements) {
-    await sequelize.query(statement, { transaction });
-  }
-}
-
-export async function down({ sequelize, transaction }: MigrationContext): Promise<void> {
-  for (const table of [
-    'hive_inspections',
-    'major_inspections',
-    'hives',
-    'varroa_treatments',
-    'queen_cell_statuses',
-    'queen_statuses',
-    'colony_health_statuses',
-    'user_roles',
-    'locations',
-    'roles',
-    'users',
-  ]) {
-    await sequelize.query(`DROP TABLE IF EXISTS "${table}" CASCADE`, { transaction });
-  }
-  await sequelize.query('DROP FUNCTION IF EXISTS update_updated_at_column() CASCADE', { transaction });
-}
-),
+    inspection_time TIME WITHOUT TIME ZONE NOT NULL,
     colony_health_status_id INTEGER NOT NULL REFERENCES colony_health_statuses(status_id) ON UPDATE CASCADE ON DELETE RESTRICT,
     num_chambers INTEGER NOT NULL,
     brood_frames_count INTEGER,
@@ -216,5 +158,6 @@ export async function down({ sequelize, transaction }: MigrationContext): Promis
   ]) {
     await sequelize.query(`DROP TABLE IF EXISTS "${table}" CASCADE`, { transaction });
   }
+
   await sequelize.query('DROP FUNCTION IF EXISTS update_updated_at_column() CASCADE', { transaction });
 }
