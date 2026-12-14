@@ -23,7 +23,9 @@ The API base URL used by the local development setup is:
 
 The frontend origin defaults to http://localhost:5173.
 
-Start the development database and Redis containers, apply the schema migrations, seed lookup values, create the initial administrator once, then start the API:
+Start the development database and Redis containers, apply the schema migrations, seed lookup values, create the initial administrator once, then start the API.
+
+If the local development database volume already contains the old pre-migration schema, first confirm that its data can be discarded, then run `npm run dev:docker:down` once to remove the development database and Redis volumes. This is destructive and is not needed for a brand-new empty volume.
 
     npm install
     npm run dev:docker:up
