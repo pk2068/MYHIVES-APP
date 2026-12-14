@@ -421,7 +421,7 @@ The integration tests use the separate test Docker Compose configuration and tes
 
 ### Database migration policy
 
-The database schema is managed by committed migrations, not by Sequelize `sync()`. API startup only verifies the database connection; it does not create, alter, drop or seed tables.
+The database schema is managed by committed migrations, not by Sequelize `sync()`. API startup verifies the database connection and confirms that the latest required migration is recorded; it does not create, alter, drop or seed tables.
 
 The initial migration is designed for a new, empty PostgreSQL database. The legacy `myhives_schema.sql` and `src/database/myhives_db_script.sql` files are historical reference dumps, not initialization scripts for the new workflow. It is not a baseline migration for an existing populated schema. If a database already contains tables but has no `SequelizeMeta` history, do not run the initial migration against it. Back it up and create a deliberate baseline/adoption plan first.
 
