@@ -25,18 +25,16 @@ export class Major_inspections extends Model<major_inspectionsAttributes, major_
   })
   declare public major_inspection_id?: string;
 
-  @ForeignKey(() => Locations) // Indicates that location_id is a foreign key referencing the locations model
-  @Column({
-    type: DataType.UUID,
-  })
+  @Index({ name: 'uq_major_inspections_location_date', unique: true })
+  @ForeignKey(() => Locations)
+  @Column({ type: DataType.UUID, allowNull: false })
   declare public location_id: string;
 
   // @BelongsTo(() => locations) // This establishes the BelongsTo relationship with locations
   // location?: locations; // Property to hold the associated location
 
-  @Column({
-    type: DataType.STRING,
-  })
+  @Index({ name: 'uq_major_inspections_location_date', unique: true })
+  @Column({ type: DataType.DATEONLY, allowNull: false })
   declare public inspection_date: string;
 
   @Column({
