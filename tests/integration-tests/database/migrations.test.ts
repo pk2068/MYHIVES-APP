@@ -55,8 +55,8 @@ describe('database migrations and lookup bootstrap', () => {
     );
 
     expect(columns.get('hive_inspections.inspection_time')).toEqual({
-      type: 'time without time zone',
-      length: null,
+      type: 'character varying',
+      length: 5,
     });
     expect(columns.get('hive_inspections.brood_percentage')).toEqual({
       type: 'integer',
@@ -67,16 +67,16 @@ describe('database migrations and lookup bootstrap', () => {
       length: null,
     });
     expect(columns.get('hive_inspections.other_notes')).toEqual({
-      type: 'character varying',
-      length: 255,
+      type: 'text',
+      length: null,
     });
     expect(columns.get('major_inspections.general_notes')).toEqual({
       type: 'text',
       length: null,
     });
     expect(columns.get('locations.notes')).toEqual({
-      type: 'character varying',
-      length: 255,
+      type: 'text',
+      length: null,
     });
     expect(columns.get('hives.description')).toEqual({
       type: 'character varying',
@@ -144,7 +144,7 @@ describe('database migrations and lookup bootstrap', () => {
       const hiveInspection = await Hive_inspections.create({
         major_inspection_id: majorInspection.major_inspection_id!,
         hive_id: hive.hive_id!,
-        inspection_time: '09:30:00',
+        inspection_time: '09:30',
         colony_health_status_id: colonyHealth!.status_id!,
         num_chambers: 1,
         queen_status_id: legacyStatusId,
