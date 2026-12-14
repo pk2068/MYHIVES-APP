@@ -25,18 +25,16 @@ export class Hives extends Model<hivesAttributes, hivesAttributes> implements hi
   })
   declare public hive_id?: string;
 
-  @ForeignKey(() => Locations) // Indicates that location_id is a foreign key referencing the locations model
-  @Column({
-    type: DataType.UUID,
-  })
+  @Index({ name: 'uq_hives_location_name', unique: true })
+  @ForeignKey(() => Locations)
+  @Column({ type: DataType.UUID, allowNull: false })
   declare public location_id: string;
 
   @BelongsTo(() => Locations) // This establishes the BelongsTo relationship with locations
   declare public location?: Locations; // Property to hold the associated location
 
-  @Column({
-    type: DataType.STRING(255),
-  })
+  @Index({ name: 'uq_hives_location_name', unique: true })
+  @Column({ type: DataType.STRING(255), allowNull: false })
   declare public hive_name: string;
 
   @Column({
@@ -46,7 +44,7 @@ export class Hives extends Model<hivesAttributes, hivesAttributes> implements hi
   declare public description?: string;
 
   @Column({
-    allowNull: true,
+    allowNull: false,
     type: DataType.BOOLEAN,
     defaultValue: Sequelize.literal('true'),
   })
