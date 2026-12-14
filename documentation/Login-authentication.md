@@ -44,13 +44,12 @@ sequenceDiagram
     Note over Client,API: When access token expires
     Client->>API: POST /auth/refresh-token (credentials included)
     API->>API: Verify refresh JWT signature and expiry
-    API->>Redis: GETDEL refresh_session:{jti}
     API->>DB: Load active user and current roles
-    API->>Redis: Store new refresh_session:{jti} with TTL
+    API->>Redis: Atomic Lua rotation (verify old, create new, delete old)
     API-->>Client: New accessToken + rotated HttpOnly refreshToken cookie
 ```
 
-A refresh token is single-use. Redis `GETDEL` consumes the old session identifier atomically; replaying the old token returns HTTP 401. The frontend should ensure only one refresh request is in flight at a time, so concurrent API failures do not race to refresh the same cookie.
+A refresh token is single-use. After the user lookup succeeds, one Redis Lua script atomically verifies the old session, creates the replacement session with its TTL and deletes the old session. If the database lookup fails, the old session remains valid. If two requests use the same refresh token concurrently, only one can rotate it; the other receives HTTP 401 and does not clear the refresh cookie, so it cannot erase the cookie issued by the successful response. The frontend should nevertheless use a single-flight refresh mechanism to avoid unnecessary concurrent requests.
 
 ## Logout flow
 
