@@ -20,9 +20,7 @@ export class Colony_health_statuses extends Model<colony_health_statusesAttribut
   })
   declare public status_id?: number;
 
-  @Column({
-    type: DataType.STRING(50),
-  })
+  @Column({ type: DataType.STRING(50), allowNull: false, unique: true })
   declare public status_name: string;
 
   @Column({
