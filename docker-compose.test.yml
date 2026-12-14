@@ -20,7 +20,6 @@ services:
     #   - /var/lib/postgresql/data # High-speed in-memory DB for test suite
     volumes:
       - postgres_test_data:/var/lib/postgresql/data
-      - ./myhives_schema.sql:/docker-entrypoint-initdb.d/init.sql
 
 volumes:  
   postgres_test_data:
