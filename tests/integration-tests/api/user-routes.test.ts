@@ -150,6 +150,34 @@ describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
     expect(replayResponse.status).toBe(401);
   });
 
+  it('should allow only one concurrent refresh and must not clear the winning rotated cookie', async () => {
+    const payload = {
+      username: 'concurrent_refresh_user',
+      email: 'concurrent-refresh@myhives.com',
+      password: 'SecurePassword123!',
+    };
+
+    await request(app).post('/api/v1/auth/register').send(payload);
+    const loginResponse = await request(app).post('/api/v1/auth/login').send({
+      email: payload.email,
+      password: payload.password,
+    });
+    const initialCookie = findSetCookie(loginResponse.headers, 'refreshToken')!.split(';')[0];
+
+    const [firstResponse, secondResponse] = await Promise.all([
+      request(app).post('/api/v1/auth/refresh-token').set('Cookie', initialCookie),
+      request(app).post('/api/v1/auth/refresh-token').set('Cookie', initialCookie),
+    ]);
+
+    expect([firstResponse.status, secondResponse.status].sort()).toEqual([200, 401]);
+    const rejectedResponse = firstResponse.status === 401 ? firstResponse : secondResponse;
+    const rejectedSetCookie = findSetCookie(rejectedResponse.headers, 'refreshToken');
+    expect(rejectedSetCookie).toBeUndefined();
+
+    const successfulResponse = firstResponse.status === 200 ? firstResponse : secondResponse;
+    expect(findSetCookie(successfulResponse.headers, 'refreshToken')).toBeDefined();
+  });
+
   it('U7 : should revoke the refresh session on logout', async () => {
     const payload = {
       username: 'logout_test_user',
