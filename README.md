@@ -422,7 +422,9 @@ The integration tests use the separate test Docker Compose configuration and tes
 
 The database schema is managed by committed migrations, not by Sequelize `sync()`. API startup verifies the database connection and confirms that the latest required migration is recorded; it does not create, alter, drop or seed tables.
 
-The initial migration is designed for a new, empty PostgreSQL database. The legacy `myhives_schema.sql` and `src/database/myhives_db_script.sql` files are historical reference dumps, not initialization scripts for the new workflow. It is not a baseline migration for an existing populated schema. If a database already contains tables but has no `SequelizeMeta` history, do not run the initial migration against it. Back it up and create a deliberate baseline/adoption plan first.
+The initial migration is designed for a new, empty PostgreSQL database. The legacy `myhives_schema.sql` and `src/database/myhives_db_script.sql` files are historical reference dumps, not initialization scripts for the new workflow. It is not a baseline migration for an existing populated schema.
+
+The second migration normalizes the temporary queen lookup value `Queen Cells Present 2` to the canonical `Queen Cells Present`. If both rows exist, it first repoints existing hive-inspection references to the canonical row, then removes the temporary row. The lookup seeder creates only `Queen Cells Present`. If a database already contains tables but has no `SequelizeMeta` history, do not run the initial migration against it. Back it up and create a deliberate baseline/adoption plan first.
 
 For this project’s local development database, where existing data is not required, recreate the local development database volume before the first migration if the old schema is already present. The command `npm run dev:docker:down` removes the development Compose volumes and therefore permanently deletes data in that local Docker database. Only run it after confirming that the data can be discarded.
 
