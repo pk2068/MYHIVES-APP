@@ -120,6 +120,7 @@ const statements = [
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uq_hive_inspections_major_hive UNIQUE (major_inspection_id, hive_id)
   )`,
+  `CREATE INDEX idx_user_roles_role_id ON user_roles(role_id)`,
   `CREATE INDEX idx_locations_lat_lon ON locations(latitude, longitude)`,
   `CREATE INDEX idx_hive_inspections_hive_id ON hive_inspections(hive_id)`,
   `CREATE OR REPLACE FUNCTION update_updated_at_column()
