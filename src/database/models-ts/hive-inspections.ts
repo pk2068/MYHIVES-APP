@@ -156,7 +156,7 @@ export class Hive_inspections extends Model<hive_inspectionsAttributes, hive_ins
 
   @Column({
     allowNull: true,
-    type: DataType.STRING,
+    type: DataType.TEXT,
   })
   declare public other_notes?: string;
 
