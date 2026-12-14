@@ -1,6 +1,7 @@
 import { QueryTypes } from 'sequelize';
 import { describe, expect, it } from 'vitest';
 import { sequelizeInstance } from '#database/connect.js';
+import { runMigrations } from '#database/migrate.js';
 import { seedInitialData } from '#database/seeders/initial-data.js';
 import { up as normalizeQueenStatus } from '#database/migrations/202612140002-canonical-queen-status.js';
 import { Users } from '#database/models-ts/users.js';
@@ -27,7 +28,9 @@ interface ColumnRow {
 }
 
 describe('database migrations and lookup bootstrap', () => {
-  it('records both schema and queen-status migrations', async () => {
+  it('records both schema and queen-status migrations and can be safely rerun', async () => {
+    await runMigrations();
+    await runMigrations();
     const rows = await sequelizeInstance.query<MigrationRow>(
       'SELECT name FROM "SequelizeMeta" ORDER BY name',
       { type: QueryTypes.SELECT },
