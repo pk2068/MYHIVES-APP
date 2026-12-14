@@ -2,6 +2,14 @@ import { QueryTypes } from 'sequelize';
 import { describe, expect, it } from 'vitest';
 import { sequelizeInstance } from '#database/connect.js';
 import { seedInitialData } from '#database/seeders/initial-data.js';
+import { up as normalizeQueenStatus } from '#database/migrations/202612140002-canonical-queen-status.js';
+import { Users } from '#database/models-ts/users.js';
+import { Locations } from '#database/models-ts/locations.js';
+import { Hives } from '#database/models-ts/hives.js';
+import { Major_inspections } from '#database/models-ts/major-inspections.js';
+import { Hive_inspections } from '#database/models-ts/hive-inspections.js';
+import { Colony_health_statuses } from '#database/models-ts/colony-health-statuses.js';
+import { Queen_statuses } from '#database/models-ts/queen-statuses.js';
 
 interface MigrationRow {
   name: string;
@@ -89,5 +97,78 @@ describe('database migrations and lookup bootstrap', () => {
     );
 
     expect(rows).toEqual([{ status_name: 'Queen Cells Present', count: '1' }]);
+  });
+
+  it('moves inspection references before deleting the temporary queen status', async () => {
+    const canonicalStatus = await Queen_statuses.findOne({
+      where: { status_name: 'Queen Cells Present' },
+    });
+    const colonyHealth = await Colony_health_statuses.findOne({
+      where: { status_name: 'Thriving' },
+    });
+
+    expect(canonicalStatus?.status_id).toBeDefined();
+    expect(colonyHealth?.status_id).toBeDefined();
+
+    let createdUserId: string | undefined;
+    let legacyStatusId: number | undefined;
+
+    try {
+      const user = await Users.create({
+        username: `migration-test-${Date.now()}`,
+        email: `migration-test-${Date.now()}@example.test`,
+        is_active: true,
+      });
+      createdUserId = user.user_id!;
+
+      const location = await Locations.create({
+        user_id: createdUserId,
+        name: 'Migration test apiary',
+        is_active: true,
+      });
+      const hive = await Hives.create({
+        location_id: location.location_id!,
+        hive_name: 'Migration test hive',
+        is_active: true,
+      });
+      const majorInspection = await Major_inspections.create({
+        location_id: location.location_id!,
+        inspection_date: '2026-12-14',
+      });
+      const legacyStatus = await Queen_statuses.create({
+        status_name: 'Queen Cells Present 2',
+        is_active: true,
+      });
+      legacyStatusId = legacyStatus.status_id!;
+
+      const hiveInspection = await Hive_inspections.create({
+        major_inspection_id: majorInspection.major_inspection_id!,
+        hive_id: hive.hive_id!,
+        inspection_time: '09:30:00',
+        colony_health_status_id: colonyHealth!.status_id!,
+        num_chambers: 1,
+        queen_status_id: legacyStatusId,
+        brood_chambers_count: 1,
+        supers_count: 0,
+      });
+
+      await sequelizeInstance.transaction(async (transaction) => {
+        await normalizeQueenStatus({
+          sequelize: sequelizeInstance,
+          transaction,
+        });
+      });
+
+      await hiveInspection.reload();
+      expect(hiveInspection.queen_status_id).toBe(canonicalStatus!.status_id);
+      expect(await Queen_statuses.findByPk(legacyStatusId)).toBeNull();
+    } finally {
+      if (createdUserId) {
+        await Users.destroy({ where: { user_id: createdUserId } });
+      }
+      if (legacyStatusId) {
+        await Queen_statuses.destroy({ where: { status_id: legacyStatusId } });
+      }
+    }
   });
 });
