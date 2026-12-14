@@ -460,15 +460,8 @@ export class AuthController {
         throw error;
       }
 
-      // GETDEL makes each refresh token single-use and prevents parallel replay.
-      const sessionUserId = await redisClient.getDel(`${REFRESH_SESSION_PREFIX}${decoded.jti}`);
-      if (!sessionUserId || sessionUserId !== decoded.userId) {
-        clearRefreshCookie(res);
-        const error = new Error('Refresh session is invalid, expired or already used.') as CustomError;
-        error.statusCode = httpStatus.UNAUTHORIZED;
-        throw error;
-      }
-
+      // Load the user before touching the current session. A transient database
+      // failure must not consume the user's only valid refresh session.
       const user = await this._userService.findUserByIdWithRoles(decoded.userId);
       if (!user || user.is_active === false) {
         clearRefreshCookie(res);
@@ -484,12 +477,40 @@ export class AuthController {
       };
       const accessToken = generateAccessToken(payload);
       const rotatedRefresh = generateRefreshToken(payload);
+      const refreshTtl = getSecondsFromConfig(config.refreshTokenExpiry);
 
-      await redisClient.set(
-        `${REFRESH_SESSION_PREFIX}${rotatedRefresh.tokenId}`,
-        user.user_id!,
-        { EX: getSecondsFromConfig(config.refreshTokenExpiry), NX: true }
+      // Verify, create the replacement session and consume the old session in
+      // one Redis transaction. If the old session was already used, no cookie
+      // is cleared: a parallel request may already have set the new cookie.
+      const rotationResult = await redisClient.eval(
+        `
+          local currentUserId = redis.call('GET', KEYS[1])
+          if currentUserId ~= ARGV[1] then
+            return 0
+          end
+
+          local created = redis.call('SET', KEYS[2], ARGV[1], 'EX', ARGV[2], 'NX')
+          if not created then
+            return -1
+          end
+
+          redis.call('DEL', KEYS[1])
+          return 1
+        `,
+        {
+          keys: [
+            `${REFRESH_SESSION_PREFIX}${decoded.jti}`,
+            `${REFRESH_SESSION_PREFIX}${rotatedRefresh.tokenId}`,
+          ],
+          arguments: [user.user_id!, String(refreshTtl)],
+        }
       );
+
+      if (Number(rotationResult) !== 1) {
+        const error = new Error('Refresh session is invalid, expired or already used.') as CustomError;
+        error.statusCode = httpStatus.UNAUTHORIZED;
+        throw error;
+      }
 
       res.cookie(REFRESH_COOKIE_NAME, rotatedRefresh.token, refreshCookieOptions());
       res.status(httpStatus.OK).json({
