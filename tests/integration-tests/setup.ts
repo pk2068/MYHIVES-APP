@@ -9,7 +9,7 @@ beforeAll(async () => {
   // Establish and verify the connection to db_test on port 5433
   // Use db.connect() if using raw 'pg' Pool
   //await sequelizeInstance.authenticate();
-  await runMigrations('up');
+  await runMigrations();
   await connectDB();
   await seedInitialData();
   await connectRedis();
