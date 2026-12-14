@@ -82,10 +82,10 @@ export const connectDB = async (): Promise<void> => {
   // The API never creates or alters the schema. It refuses to start unless
   // the latest required migration has already been applied.
   const migrationTable = await sequelize.query<{ exists: boolean }>(
-    `SELECT to_regclass('public."SequelizeMeta"') IS NOT NULL AS exists`,
+    `SELECT to_regclass('public."SequelizeMeta"') IS NOT NULL AS migration_table_exists`,
     { type: QueryTypes.SELECT },
   );
-  if (!migrationTable[0]?.exists) {
+  if (!migrationTable[0]?.migration_table_exists) {
     throw new Error('Database migrations are missing. Run "npm run db:migrate" before starting the API.');
   }
 
