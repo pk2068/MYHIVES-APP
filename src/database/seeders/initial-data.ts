@@ -1,4 +1,4 @@
-import { Transaction } from 'sequelize';
+import type { Transaction } from 'sequelize';
 import { sequelizeInstance } from '../connect.js';
 import { Roles } from '../models-ts/roles.js';
 import { Colony_health_statuses } from '../models-ts/colony-health-statuses.js';
