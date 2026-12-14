@@ -43,7 +43,6 @@ describe('POST & GET /api/v1/auth Integration Tests (db_test)', () => {
 
   beforeEach(async () => {
     // Keep authentication and role state isolated between tests.
-    await sequelizeInstance.sync({ force: false });
     await seedRolesData();
     // await Users.destroy({ truncate: true, cascade: true });
     // await UserRoles.destroy({ truncate: true, cascade: true });
