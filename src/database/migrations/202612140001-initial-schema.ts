@@ -32,7 +32,7 @@ const statements = [
     latitude NUMERIC(9,6),
     longitude NUMERIC(9,6),
     country VARCHAR(100),
-    notes TEXT,
+    notes VARCHAR(255),
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -113,11 +113,7 @@ const statements = [
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uq_hive_inspections_major_hive UNIQUE (major_inspection_id, hive_id)
   )`,
-  `CREATE INDEX idx_locations_user_id ON locations(user_id)`,
   `CREATE INDEX idx_locations_lat_lon ON locations(latitude, longitude)`,
-  `CREATE INDEX idx_hives_location_id ON hives(location_id)`,
-  `CREATE INDEX idx_major_inspections_location_date ON major_inspections(location_id, inspection_date)`,
-  `CREATE INDEX idx_hive_inspections_major_id ON hive_inspections(major_inspection_id)`,
   `CREATE INDEX idx_hive_inspections_hive_id ON hive_inspections(hive_id)`,
   `CREATE OR REPLACE FUNCTION update_updated_at_column()
     RETURNS TRIGGER AS $$
