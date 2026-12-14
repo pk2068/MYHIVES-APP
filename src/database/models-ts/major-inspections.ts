@@ -39,7 +39,7 @@ export class Major_inspections extends Model<major_inspectionsAttributes, major_
 
   @Column({
     allowNull: true,
-    type: DataType.STRING,
+    type: DataType.TEXT,
   })
   declare public general_notes?: string;
 
