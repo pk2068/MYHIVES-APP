@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import app from '../../../src/appExpressInstance.js';
 import { sequelizeInstance } from '#database/connect.js';
+import { resetDatabase } from '../reset-database.js';
 import { seedInitialData, seedRolesData } from '#database/seeders/initial-data.js';
 import { Users } from '#database/models-ts/users.js';
 import { Roles } from '#database/models-ts/roles.js';
@@ -70,7 +71,7 @@ const createLocation = async (userId: string, name: string): Promise<string> => 
 };
 
 beforeAll(async () => {
-  await sequelizeInstance.sync({ force: true });
+  await resetDatabase();
   await seedInitialData();
 
   // Simulate an existing database whose roles table is already populated but
