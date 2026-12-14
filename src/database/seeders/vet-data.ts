@@ -5,14 +5,14 @@ import { Roles } from '../models-ts/roles.js';
 import { UserRoles } from '../models-ts/user-roles.js';
 import { associateModels } from '../models-ts/associations.js';
 
-function getRequiredVetConfig(): { email: string; username: string; password: string } {
+function getVetConfig(): { email: string; username: string; password: string } {
   const email = process.env.INITIAL_VET_EMAIL?.trim().toLowerCase();
   const username = process.env.INITIAL_VET_USERNAME?.trim();
   const password = process.env.INITIAL_VET_PASSWORD;
 
   if (!email || !username || !password) {
     throw new Error(
-      'Vet bootstrap requires INITIAL_VET_EMAIL, INITIAL_VET_USERNAME and INITIAL_VET_PASSWORD.',
+      'Test vet bootstrap requires INITIAL_VET_EMAIL, INITIAL_VET_USERNAME and INITIAL_VET_PASSWORD.',
     );
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -28,12 +28,12 @@ function getRequiredVetConfig(): { email: string; username: string; password: st
   return { email, username, password };
 }
 
-/**
- * Explicit vet-account bootstrap. The canonical vet role must already exist.
- * Existing non-vet accounts are never silently promoted.
- */
 export async function seedVetUser(): Promise<void> {
-  const { email, username, password } = getRequiredVetConfig();
+  if (process.env.NODE_ENV !== 'test') {
+    throw new Error('The vet bootstrap seeder is restricted to NODE_ENV=test.');
+  }
+
+  const { email, username, password } = getVetConfig();
 
   await sequelizeInstance.transaction(async (transaction) => {
     const vetRole = await Roles.findOne({
@@ -46,31 +46,36 @@ export async function seedVetUser(): Promise<void> {
 
     const existingUser = await Users.findOne({ where: { email }, transaction });
     if (existingUser) {
-      const existingAssignment = await UserRoles.findOne({
+      const assignment = await UserRoles.findOne({
         where: { user_id: existingUser.user_id!, role_id: vetRole.role_id },
         transaction,
       });
-      if (!existingAssignment) {
+      if (!assignment) {
         throw new Error(
-          'An account with INITIAL_VET_EMAIL already exists but is not a vet. Refusing to promote it automatically.',
+          'An account with INITIAL_VET_EMAIL already exists but is not a veterinarian. Refusing to promote it automatically.',
         );
       }
-      console.log('↪ Configured vet account already exists; no changes made.');
+      console.log('↪ Configured test veterinarian already exists; no changes made.');
       return;
     }
 
-    const passwordHash = await bcrypt.hash(password, 12);
     const vet = await Users.create(
-      { username, email, password_hash: passwordHash, is_active: true },
+      {
+        username,
+        email,
+        password_hash: await bcrypt.hash(password, 12),
+        is_active: true,
+      },
       { transaction },
     );
+
     await UserRoles.create(
       { user_id: vet.user_id!, role_id: vetRole.role_id },
       { transaction },
     );
   });
 
-  console.log(`✓ Initial vet account created: ${email}`);
+  console.log(`✓ Test veterinarian created: ${email}`);
 }
 
 async function main(): Promise<void> {
@@ -84,6 +89,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  console.error('Vet bootstrap failed:', error);
+  console.error('Test veterinarian bootstrap failed:', error);
   process.exitCode = 1;
 });
