@@ -1,4 +1,4 @@
-import { Sequelize, Transaction } from 'sequelize';
+import type { Sequelize, Transaction } from 'sequelize';
 
 interface MigrationContext {
   sequelize: Sequelize;
