@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { sequelizeInstance } from '#database/connect.js';
+import { resetDatabase } from '../reset-database.js';
 import app from '../../../src/appExpressInstance.js';
 import { seedInitialData } from '#database/seeders/initial-data.js';
 import { Users } from '#database/models-ts/users.js';
@@ -91,7 +92,7 @@ const createInspection = async (majorInspectionId: string, hiveId: string, inspe
 
 beforeAll(async () => {
   // Each test file receives a deterministic, isolated relational fixture.
-  await sequelizeInstance.sync({ force: true });
+  await resetDatabase();
   await seedInitialData();
 
   seededVetRoleExists = Boolean(await Roles.findOne({ where: { role_name: 'vet' } }));
