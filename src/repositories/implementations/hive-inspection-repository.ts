@@ -71,8 +71,9 @@ export class HiveInspectionRepository implements IHiveInspectionRepository {
   async findAllByHiveId(hiveId: string, startDate?: string, endDate?: string): Promise<HiveInspectionServiceRetrievedDTO[]> {
     const inspectionDate: Record<symbol, string> = {};
     if (startDate) inspectionDate[Op.gte] = startDate;
-    // Include every possible time suffix on the final calendar day when the DB contains ISO timestamps.
-    if (endDate) inspectionDate[Op.lte] = `${endDate}T23:59:59.999Z`;
+    // inspection_date is PostgreSQL DATE / Sequelize DATEONLY, so compare
+    // against the inclusive calendar date directly (not a timestamp string).
+    if (endDate) inspectionDate[Op.lte] = endDate;
 
     // Op.gte / Op.lte are symbol keys, so Object.keys() would miss them.
     const majorInspectionWhere = startDate || endDate ? { inspection_date: inspectionDate } : undefined;
