@@ -20,9 +20,7 @@ export class Queen_cell_statuses extends Model<queen_cell_statusesAttributes, qu
   })
   declare public status_id?: number;
 
-  @Column({
-    type: DataType.STRING(50),
-  })
+  @Column({ type: DataType.STRING(50), allowNull: false, unique: true })
   declare public status_name: string;
 
   @Column({
