@@ -59,29 +59,13 @@ const sequelize = new Sequelize({
   timezone: '+00:00',
 });
 
-const REQUIRED_LATEST_MIGRATION = '202612140002-canonical-queen-status';
-
 export const connectDB = async (): Promise<void> => {
   console.log('PostgreSQL connection trying.');
   await sequelize.authenticate();
 
-  const [migrationRows] = await sequelize.query<{ name: string }>(
-    'SELECT name FROM "SequelizeMeta" WHERE name = :name',
-    { replacements: { name: REQUIRED_LATEST_MIGRATION } },
-  );
-  if (migrationRows.length === 0) {
-    throw new Error(
-      `Database migrations are missing or outdated. Run "npm run db:migrate" before starting the API. Required migration: ${REQUIRED_LATEST_MIGRATION}`,
-    );
-  }
-
-  console.log(`✅ PostgreSQL connection and migration state verified. [${config.nodeEnv}]`);
-
-  associateModels();
-
   // The API never creates or alters the schema. It refuses to start unless
-  // the latest required migration has already been applied.
-  const migrationTable = await sequelize.query<{ exists: boolean }>(
+  // the migration history table and every required migration are present.
+  const migrationTable = await sequelize.query<{ migration_table_exists: boolean }>(
     `SELECT to_regclass('public."SequelizeMeta"') IS NOT NULL AS migration_table_exists`,
     { type: QueryTypes.SELECT },
   );
@@ -109,8 +93,8 @@ export const connectDB = async (): Promise<void> => {
     );
   }
 
-  // Lookup data and the initial administrator are separate explicit operations.
-  console.log(`✅ PostgreSQL connection ready; required migrations are applied. [${config.nodeEnv}]`);
+  associateModels();
+  console.log(`✅ PostgreSQL connection and migration state verified. [${config.nodeEnv}]`);
 };
 
 export { sequelize as sequelizeInstance };
