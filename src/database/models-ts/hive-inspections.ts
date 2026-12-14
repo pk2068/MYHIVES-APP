@@ -64,14 +64,10 @@ export class Hive_inspections extends Model<hive_inspectionsAttributes, hive_ins
   @Column({ type: DataType.TIME, allowNull: false })
   declare public inspection_time: string;
 
-  @Column({
-    type: DataType.INTEGER,
-  })
+  @Column({ type: DataType.INTEGER, allowNull: false })
   declare public colony_health_status_id: number;
 
-  @Column({
-    type: DataType.INTEGER,
-  })
+  @Column({ type: DataType.INTEGER, allowNull: false })
   declare public num_chambers: number;
 
   @Column({
@@ -86,9 +82,7 @@ export class Hive_inspections extends Model<hive_inspectionsAttributes, hive_ins
   })
   declare public brood_percentage?: number;
 
-  @Column({
-    type: DataType.INTEGER,
-  })
+  @Column({ type: DataType.INTEGER, allowNull: false })
   declare public queen_status_id: number;
 
   @Column({
@@ -109,10 +103,7 @@ export class Hive_inspections extends Model<hive_inspectionsAttributes, hive_ins
   })
   declare public drone_comb_percentage?: number;
 
-  @Column({
-    type: DataType.BOOLEAN,
-    defaultValue: Sequelize.literal('false'),
-  })
+  @Column({ type: DataType.BOOLEAN, allowNull: false, defaultValue: Sequelize.literal('false') })
   declare public sugar_feed_added?: boolean;
 
   @Column({
@@ -121,20 +112,13 @@ export class Hive_inspections extends Model<hive_inspectionsAttributes, hive_ins
   })
   declare public sugar_feed_quantity_kg?: number;
 
-  @Column({
-    type: DataType.INTEGER,
-  })
+  @Column({ type: DataType.INTEGER, allowNull: false })
   declare public brood_chambers_count: number;
 
-  @Column({
-    type: DataType.INTEGER,
-  })
+  @Column({ type: DataType.INTEGER, allowNull: false })
   declare public supers_count: number;
 
-  @Column({
-    type: DataType.BOOLEAN,
-    defaultValue: Sequelize.literal('false'),
-  })
+  @Column({ type: DataType.BOOLEAN, allowNull: false, defaultValue: Sequelize.literal('false') })
   declare public queen_excluder_present?: boolean;
 
   @Column({
@@ -155,10 +139,7 @@ export class Hive_inspections extends Model<hive_inspectionsAttributes, hive_ins
   })
   declare public varroa_treatment_dosage?: string;
 
-  @Column({
-    type: DataType.BOOLEAN,
-    defaultValue: Sequelize.literal('false'),
-  })
+  @Column({ type: DataType.BOOLEAN, allowNull: false, defaultValue: Sequelize.literal('false') })
   declare public raising_new_queen?: boolean;
 
   @Column({
