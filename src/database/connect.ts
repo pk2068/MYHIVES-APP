@@ -89,15 +89,24 @@ export const connectDB = async (): Promise<void> => {
     throw new Error('Database migrations are missing. Run "npm run db:migrate" before starting the API.');
   }
 
-  const latestMigration = await sequelize.query<{ name: string }>(
-    'SELECT name FROM "SequelizeMeta" WHERE name = :name',
+  const requiredMigrations = [
+    '202612140001-initial-schema',
+    '202612140002-canonical-queen-status',
+  ];
+  const appliedMigrations = await sequelize.query<{ name: string }>(
+    'SELECT name FROM "SequelizeMeta" WHERE name IN (:names)',
     {
-      replacements: { name: '202612140002-canonical-queen-status' },
+      replacements: { names: requiredMigrations },
       type: QueryTypes.SELECT,
     },
   );
-  if (latestMigration.length === 0) {
-    throw new Error('Database migrations are not up to date. Run "npm run db:migrate" before starting the API.');
+  const appliedMigrationNames = new Set(appliedMigrations.map(({ name }) => name));
+  const missingMigrations = requiredMigrations.filter((name) => !appliedMigrationNames.has(name));
+
+  if (missingMigrations.length > 0) {
+    throw new Error(
+      `Database migrations are not up to date (missing: ${missingMigrations.join(', ')}). Run "npm run db:migrate" before starting the API.`,
+    );
   }
 
   // Lookup data and the initial administrator are separate explicit operations.
