@@ -143,22 +143,3 @@ export async function up({ sequelize, transaction }: MigrationContext): Promise<
   }
 }
 
-export async function down({ sequelize, transaction }: MigrationContext): Promise<void> {
-  for (const table of [
-    'hive_inspections',
-    'major_inspections',
-    'hives',
-    'varroa_treatments',
-    'queen_cell_statuses',
-    'queen_statuses',
-    'colony_health_statuses',
-    'user_roles',
-    'locations',
-    'roles',
-    'users',
-  ]) {
-    await sequelize.query(`DROP TABLE IF EXISTS "${table}" CASCADE`, { transaction });
-  }
-
-  await sequelize.query('DROP FUNCTION IF EXISTS update_updated_at_column() CASCADE', { transaction });
-}
