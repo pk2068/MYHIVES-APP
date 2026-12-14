@@ -20,9 +20,7 @@ export class Varroa_treatments extends Model<varroa_treatmentsAttributes, varroa
   })
   declare public treatment_id?: number;
 
-  @Column({
-    type: DataType.STRING(100),
-  })
+  @Column({ type: DataType.STRING(100), allowNull: false, unique: true })
   declare public treatment_name: string;
 
   @Column({
