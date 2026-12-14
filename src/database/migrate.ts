@@ -72,6 +72,20 @@ export async function runMigrations(): Promise<void> {
     { type: QueryTypes.SELECT },
   );
   const applied = new Set(appliedRows.map((row) => row.name));
+  const knownMigrations = new Set(migrations.map((migration) => migration.name));
+  const unknownMigrations = [...applied].filter((name) => !knownMigrations.has(name));
+
+  if (unknownMigrations.length > 0) {
+    throw new Error(
+      `Database migration history contains migrations unknown to this code version: ${unknownMigrations.join(', ')}.`,
+    );
+  }
+
+  for (let index = 0; index < applied.size; index += 1) {
+    if (!applied.has(migrations[index]?.name ?? '')) {
+      throw new Error('Database migration history is not sequential. Restore a verified backup or reconcile the migration history before continuing.');
+    }
+  }
 
   await assertFreshDatabaseWhenNoMigrationHistory(applied.size);
 
