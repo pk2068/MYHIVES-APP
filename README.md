@@ -396,7 +396,8 @@ Database commands:
     npm run db:seed:lookups
     npm run db:seed:admin
 
-- `db:migrate` applies pending, versioned schema migrations. Run it from the source/build environment with the project's development dependencies installed, as part of the controlled release step before starting the API.
+- `db:migrate` applies pending, versioned schema migrations through the TypeScript runner (requires the development dependency `tsx`).
+- `db:migrate:prod` runs the compiled migration runner from `dist` after `npm run build`; use this in a production release environment.
 
 Migrations are forward-only. The queen-status normalization migration can merge foreign-key references and cannot be reversed safely. Recover from an unwanted migration using a verified database backup and a planned forward correction; do not rely on destructive schema rollback.
 - `db:seed:lookups` idempotently creates the four lookup groups and four application roles.
@@ -422,7 +423,7 @@ The integration tests use the separate test Docker Compose configuration and tes
 
 The database schema is managed by committed migrations, not by Sequelize `sync()`. API startup only verifies the database connection; it does not create, alter, drop or seed tables.
 
-The initial migration is designed for a new, empty PostgreSQL database. It is not a baseline migration for an existing populated schema. If a database already contains tables but has no `SequelizeMeta` history, do not run the initial migration against it. Back it up and create a deliberate baseline/adoption plan first.
+The initial migration is designed for a new, empty PostgreSQL database. The legacy `myhives_schema.sql` and `src/database/myhives_db_script.sql` files are historical reference dumps, not initialization scripts for the new workflow. It is not a baseline migration for an existing populated schema. If a database already contains tables but has no `SequelizeMeta` history, do not run the initial migration against it. Back it up and create a deliberate baseline/adoption plan first.
 
 For this project’s local development database, where existing data is not required, recreate the local development database volume before the first migration if the old schema is already present. The command `npm run dev:docker:down` removes the development Compose volumes and therefore permanently deletes data in that local Docker database. Only run it after confirming that the data can be discarded.
 
