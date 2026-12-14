@@ -1,41 +1,32 @@
 import { sequelizeInstance } from './connect.js';
 import { up as initialSchemaUp, down as initialSchemaDown } from './migrations/202612140001-initial-schema.js';
+import { up as queenStatusCleanupUp, down as queenStatusCleanupDown } from './migrations/202612140002-canonical-queen-status.js';
 
+interface MigrationContext {
+  sequelize: typeof sequelizeInstance;
+  transaction: import('sequelize').Transaction;
+}
 interface Migration {
   name: string;
-  up: typeof initialSchemaUp;
-  down: typeof initialSchemaDown;
+  up: (context: MigrationContext) => Promise<void>;
+  down: (context: MigrationContext) => Promise<void>;
 }
 
 const migrations: Migration[] = [
-  {
-    name: '202612140001-initial-schema',
-    up: initialSchemaUp,
-    down: initialSchemaDown,
-  },
+  { name: '202612140001-initial-schema', up: initialSchemaUp, down: initialSchemaDown },
+  { name: '202612140002-canonical-queen-status', up: queenStatusCleanupUp, down: queenStatusCleanupDown },
 ];
 
-async function ensureMigrationTable(): Promise<void> {
+export async function runMigrations(command: 'up' | 'down' = 'up'): Promise<void> {
+  await sequelizeInstance.authenticate();
   await sequelizeInstance.query(`
     CREATE TABLE IF NOT EXISTS "SequelizeMeta" (
       name VARCHAR(255) PRIMARY KEY
     )
   `);
-}
-
-async function run(): Promise<void> {
-  const command = process.argv[2] ?? 'up';
-  if (command !== 'up' && command !== 'down') {
-    throw new Error('Usage: node dist/database/migrate.js [up|down]');
-  }
-
-  await sequelizeInstance.authenticate();
-  await ensureMigrationTable();
 
   if (command === 'up') {
-    const [rows] = await sequelizeInstance.query<{ name: string }>(
-      'SELECT name FROM "SequelizeMeta"',
-    );
+    const [rows] = await sequelizeInstance.query<{ name: string }>('SELECT name FROM "SequelizeMeta"');
     const applied = new Set(rows.map((row) => row.name));
 
     for (const migration of migrations) {
@@ -53,34 +44,27 @@ async function run(): Promise<void> {
       });
       console.log(`✓ Migration applied: ${migration.name}`);
     }
-  } else {
-    const [rows] = await sequelizeInstance.query<{ name: string }>(
-      'SELECT name FROM "SequelizeMeta" ORDER BY name DESC LIMIT 1',
-    );
-    const latest = rows[0]?.name;
-    if (!latest) {
-      console.log('No migration to roll back.');
-    } else {
-      const migration = migrations.find((item) => item.name === latest);
-      if (!migration) throw new Error(`Migration implementation not found: ${latest}`);
-
-      await sequelizeInstance.transaction(async (transaction) => {
-        await migration.down({ sequelize: sequelizeInstance, transaction });
-        await sequelizeInstance.query(
-          'DELETE FROM "SequelizeMeta" WHERE name = :name',
-          { replacements: { name: latest }, transaction },
-        );
-      });
-      console.log(`↶ Migration rolled back: ${latest}`);
-    }
+    return;
   }
-}
 
-run()
-  .catch((error: unknown) => {
-    console.error('Database migration failed:', error);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await sequelizeInstance.close();
+  const [rows] = await sequelizeInstance.query<{ name: string }>(
+    'SELECT name FROM "SequelizeMeta" ORDER BY name DESC LIMIT 1',
+  );
+  const latest = rows[0]?.name;
+  if (!latest) {
+    console.log('No migration to roll back.');
+    return;
+  }
+
+  const migration = migrations.find((item) => item.name === latest);
+  if (!migration) throw new Error(`Migration implementation not found: ${latest}`);
+
+  await sequelizeInstance.transaction(async (transaction) => {
+    await migration.down({ sequelize: sequelizeInstance, transaction });
+    await sequelizeInstance.query(
+      'DELETE FROM "SequelizeMeta" WHERE name = :name',
+      { replacements: { name: latest }, transaction },
+    );
   });
+  console.log(`↶ Migration rolled back: ${latest}`);
+}
