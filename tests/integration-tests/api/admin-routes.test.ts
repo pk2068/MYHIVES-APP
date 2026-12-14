@@ -8,6 +8,7 @@ import { Roles } from '#database/models-ts/roles.js';
 import { UserRoles } from '#database/models-ts/user-roles.js';
 import { generateToken } from '#utils/jwt.js';
 import config from '#config/index.js';
+import { resetDatabase } from '../reset-database.js';
 
 // 1. Get credentials from environment variables (with fallback defaults)
 const adminEmail = process.env.INITIAL_ADMIN_EMAIL || 'admin@beehive.com';
@@ -23,12 +24,8 @@ describe('Admin Routes Integration Tests (/api/v1/admin)', () => {
   let testRoleId: number;
 
   beforeAll(async () => {
-    // 1. Ensure test database models are ready
-    await sequelizeInstance.sync({ force: true });
-
-    await UserRoles.destroy({ truncate: true, cascade: true });
-    await Users.destroy({ truncate: true, cascade: true });
-    await Roles.destroy({ truncate: true, cascade: true });
+    // Clear test fixtures without dropping the migration-managed schema.
+    await resetDatabase();
 
     // 2. Fetch or create roles
     const [adminRole, adminCreated] = await Roles.findOrCreate({
