@@ -156,9 +156,9 @@ describe('database migrations and lookup bootstrap', () => {
         location_id: location.location_id!,
         inspection_date: '2026-12-14',
       });
-      const legacyStatus = await Queen_statuses.create({
-        status_name: 'Queen Cells Present 2',
-        is_active: true,
+      const [legacyStatus] = await Queen_statuses.findOrCreate({
+        where: { status_name: 'Queen Cells Present 2' },
+        defaults: { status_name: 'Queen Cells Present 2', is_active: true },
       });
       legacyStatusId = legacyStatus.status_id!;
 
