@@ -13,8 +13,7 @@ import { Queen_cell_statuses } from '#database/models-ts/queen-cell-statuses.js'
 import { Queen_statuses } from '#database/models-ts/queen-statuses.js';
 import { Varroa_treatments } from '#database/models-ts/varroa-treatments.js';
 import { associateModels } from '#database/models-ts/associations.js';
-import { seedInitialData, seedRolesData } from '#database/seeders/initial-data.js';
-import { seedAdminUser } from '#database/seeders/admin-data.js';
+
 
 const DB_DIALECT = (process.env.DB_DIALECT || 'postgres') as Dialect;
 const DB_HOST = process.env.DB_HOST as string;
@@ -67,31 +66,10 @@ export const connectDB = async (): Promise<void> => {
 
   associateModels();
 
-  if (config.nodeEnv === 'development') {
-    // Create missing tables only. Do not drop/recreate tables or alter an existing
-    // schema automatically; use a migration when the schema needs to change.
-    await sequelize.sync();
-    await seedInitialData();
-    await seedAdminUser();
-    console.log('✅ Development database is ready.');
-    return;
-  }
-
-  if (config.nodeEnv === 'test') {
-    // Test setup intentionally creates missing tables; individual test files
-    // control their own test-data reset strategy.
-    await sequelize.sync();
-    await seedRolesData();
-    await seedInitialData();
-    console.log('✅ Test database is ready.');
-    return;
-  }
-
-  if (config.nodeEnv === 'production') {
-    // Production schema changes must be applied explicitly through migrations.
-    // Never call Sequelize sync() here: it can modify or destroy production data.
-    console.log('✅ Production database connection verified; schema left unchanged.');
-  }
+  // Database structure is managed exclusively by versioned migrations.
+  // Run `npm run db:migrate` before starting the API in every environment.
+  // Lookup data and the initial administrator are separate explicit operations.
+  console.log(`✅ PostgreSQL connection ready; migrations are managed separately. [${config.nodeEnv}]`);
 };
 
 export { sequelize as sequelizeInstance };
