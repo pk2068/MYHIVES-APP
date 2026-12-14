@@ -59,10 +59,23 @@ const sequelize = new Sequelize({
   timezone: '+00:00',
 });
 
+const REQUIRED_LATEST_MIGRATION = '202612140002-canonical-queen-status';
+
 export const connectDB = async (): Promise<void> => {
   console.log('PostgreSQL connection trying.');
   await sequelize.authenticate();
-  console.log(`✅ PostgreSQL connection established successfully. [${config.nodeEnv}]`);
+
+  const [migrationRows] = await sequelize.query<{ name: string }>(
+    'SELECT name FROM "SequelizeMeta" WHERE name = :name',
+    { replacements: { name: REQUIRED_LATEST_MIGRATION } },
+  );
+  if (migrationRows.length === 0) {
+    throw new Error(
+      `Database migrations are missing or outdated. Run "npm run db:migrate" before starting the API. Required migration: ${REQUIRED_LATEST_MIGRATION}`,
+    );
+  }
+
+  console.log(`✅ PostgreSQL connection and migration state verified. [${config.nodeEnv}]`);
 
   associateModels();
 
