@@ -38,7 +38,7 @@
     "test:docker:down": "docker compose --env-file .env.test -f docker-compose.test.yml down -v",
     "test:init": "npm run test:docker:down && npm run test:docker:up && npm run test:int",
     "test:db:seed:vet": "cross-env NODE_ENV=test dotenv -e .env.test -- tsx src/database/seeders/vet-data.ts",
-    "db:migrate": "tsx src/database/migrate-cli.ts up",
+    "db:migrate": "tsx src/database/migrate-cli.ts",
     "db:seed:lookups": "tsx src/database/seeders/seed-lookups.ts",
     "db:seed:admin": "tsx src/database/seeders/create-admin.ts"
   },
