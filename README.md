@@ -47,7 +47,7 @@ Environment values are loaded from .env for normal development and .env.test for
 
 Development configuration contains example fallback JWT signing secrets and emits warnings when they are used. Production startup rejects default, weak or identical JWT signing secrets. Set JWT_SECRET and REFRESH_TOKEN_SECRET to independent, strong random values before deploying.
 
-Important environment variables include PORT, FRONTEND_URL, DATABASE_URL or the DB_* settings, REDIS_URL, JWT_SECRET, REFRESH_TOKEN_SECRET, TOKEN_EXPIRY, REFRESH_TOKEN_EXPIRY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_CALLBACK_URL.
+Important environment variables include PORT, FRONTEND_URL, DATABASE_URL or the DB_* settings, REDIS_URL, JWT_SECRET, REFRESH_TOKEN_SECRET, TOKEN_EXPIRY, REFRESH_TOKEN_EXPIRY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_CALLBACK_URL and (for the explicit bootstrap command only) INITIAL_ADMIN_EMAIL, INITIAL_ADMIN_USERNAME and INITIAL_ADMIN_PASSWORD.
 
 ## Authentication
 
