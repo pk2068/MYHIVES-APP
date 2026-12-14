@@ -3,7 +3,6 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { createHash } from 'node:crypto';
 import request from 'supertest';
 import app from '../../../src/appExpressInstance.js';
-import { sequelizeInstance } from '#database/connect.js';
 import { Users } from '#database/models-ts/users.js';
 import { UserRoles } from '#database/models-ts/user-roles.js';
 import { Roles } from '#database/models-ts/roles.js';
