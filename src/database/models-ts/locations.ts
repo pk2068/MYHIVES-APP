@@ -65,7 +65,7 @@ export class Locations extends Model<locationsAttributes, locationsAttributes> i
 
   @Column({
     allowNull: true,
-    type: DataType.STRING,
+    type: DataType.TEXT,
   })
   declare public notes?: string;
 
