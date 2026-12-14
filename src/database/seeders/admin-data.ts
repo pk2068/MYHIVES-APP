@@ -1,60 +1,79 @@
 import bcrypt from 'bcryptjs';
+import { sequelizeInstance } from '../connect.js';
 import { Users } from '../models-ts/users.js';
 import { Roles } from '../models-ts/roles.js';
 import { UserRoles } from '../models-ts/user-roles.js';
 
+function getRequiredAdminConfig(): { email: string; username: string; password: string } {
+  const email = process.env.INITIAL_ADMIN_EMAIL?.trim().toLowerCase();
+  const username = process.env.INITIAL_ADMIN_USERNAME?.trim();
+  const password = process.env.INITIAL_ADMIN_PASSWORD;
+
+  if (!email || !username || !password) {
+    throw new Error(
+      'Admin bootstrap requires INITIAL_ADMIN_EMAIL, INITIAL_ADMIN_USERNAME and INITIAL_ADMIN_PASSWORD.',
+    );
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error('INITIAL_ADMIN_EMAIL must be a valid email address.');
+  }
+  if (username.length < 3 || username.length > 255) {
+    throw new Error('INITIAL_ADMIN_USERNAME must contain between 3 and 255 characters.');
+  }
+  if (password.length < 12) {
+    throw new Error('INITIAL_ADMIN_PASSWORD must contain at least 12 characters.');
+  }
+
+  return { email, username, password };
+}
+
 /**
- * creates a default admin user with credentials from environment variables or defaults if not set.
- * Also creates the Admin role if it doesn't exist and assigns the admin user to that role via UserRoles
- * @return Promise void
+ * Explicit one-time bootstrap operation. It never uses a built-in password,
+ * never silently promotes an existing account, and fails loudly on errors.
  */
-export const seedAdminUser = async () => {
-  try {
-    // 1. Get credentials from environment variables (with fallback defaults)
-    const adminEmail = process.env.INITIAL_ADMIN_EMAIL || 'admin@beehive.com';
-    const rawPassword = process.env.INITIAL_ADMIN_PASSWORD || 'AdminPassword123!';
-    const adminUsername = process.env.INITIAL_ADMIN_USERNAME || 'SystemAdmin';
+export async function seedAdminUser(): Promise<void> {
+  const { email, username, password } = getRequiredAdminConfig();
 
-    // 2. Ensure the "Admin" role exists
-    let [adminRole] = await Roles.findOrCreate({
-      where: { role_name: 'admin' },
-      defaults: { role_name: 'admin', description: 'System Administrator with full read-write access', is_active: true },
+  await sequelizeInstance.transaction(async (transaction) => {
+    const adminRole = await Roles.findOne({
+      where: { role_name: 'admin', is_active: true },
+      transaction,
     });
+    if (!adminRole?.role_id) {
+      throw new Error('The active admin role is missing. Run the lookup seeder first.');
+    }
 
-    // 3. Check if the admin user already exists
-    const existingAdmin = await Users.findOne({ where: { email: adminEmail } });
-
-    if (existingAdmin) {
-      console.log('ℹ️ Admin user already exists. Skipping seed.');
+    const existingUser = await Users.findOne({ where: { email }, transaction });
+    if (existingUser) {
+      const existingAssignment = await UserRoles.findOne({
+        where: { user_id: existingUser.user_id!, role_id: adminRole.role_id },
+        transaction,
+      });
+      if (!existingAssignment) {
+        throw new Error(
+          'An account with INITIAL_ADMIN_EMAIL already exists but is not an administrator. Refusing to promote it automatically.',
+        );
+      }
+      console.log('↪ Configured administrator already exists; no changes made.');
       return;
     }
 
-    // 4. Hash the password
-    const saltRounds = 10;
-    const hashedPassword = await bcrypt.hash(rawPassword, saltRounds);
+    const passwordHash = await bcrypt.hash(password, 12);
+    const admin = await Users.create(
+      {
+        username,
+        email,
+        password_hash: passwordHash,
+        is_active: true,
+      },
+      { transaction },
+    );
 
-    // 5. Create the Admin User
-    const newAdmin = await Users.create({
-      username: adminUsername,
-      email: adminEmail,
-      password_hash: hashedPassword,
-      is_active: true,
-    });
-    const newAdminData = newAdmin.get({ plain: true });
-    const adminRoleData = adminRole.get({ plain: true });
+    await UserRoles.create(
+      { user_id: admin.user_id!, role_id: adminRole.role_id },
+      { transaction },
+    );
+  });
 
-    // console.log('newAdmin:', newAdmin);
-    // console.log('newAdminData:', newAdminData);
-    console.log('adminRoleData:', adminRoleData);
-
-    // 6. Associate User with Admin Role
-    await UserRoles.create({
-      user_id: newAdminData.user_id!,
-      role_id: adminRole.role_id!,
-    });
-
-    console.log(`✅ Default admin user successfully created: ${adminEmail}`);
-  } catch (error) {
-    console.error('❌ Error seeding initial admin user:', error);
-  }
-};
+  console.log(`✓ Initial administrator created: ${email}`);
+}
