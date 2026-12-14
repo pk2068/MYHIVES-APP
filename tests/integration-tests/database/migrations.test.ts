@@ -13,6 +13,7 @@ import { Queen_statuses } from '#database/models-ts/queen-statuses.js';
 import { Roles } from '#database/models-ts/roles.js';
 import { Queen_cell_statuses } from '#database/models-ts/queen-cell-statuses.js';
 import { Varroa_treatments } from '#database/models-ts/varroa-treatments.js';
+import { seedAdminUser } from '#database/seeders/admin-data.js';
 
 interface MigrationRow {
   name: string;
@@ -180,4 +181,26 @@ describe('database migrations and lookup bootstrap', () => {
       }
     }
   });
+  it('refuses to bootstrap an administrator when explicit credentials are missing', async () => {
+    const keys = [
+      'INITIAL_ADMIN_EMAIL',
+      'INITIAL_ADMIN_USERNAME',
+      'INITIAL_ADMIN_PASSWORD',
+    ] as const;
+    const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+
+    try {
+      for (const key of keys) delete process.env[key];
+      await expect(seedAdminUser()).rejects.toThrow(
+        'Admin bootstrap requires INITIAL_ADMIN_EMAIL, INITIAL_ADMIN_USERNAME and INITIAL_ADMIN_PASSWORD.',
+      );
+    } finally {
+      for (const key of keys) {
+        const value = previous[key];
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  });
+
 });
