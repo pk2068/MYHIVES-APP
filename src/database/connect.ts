@@ -1,5 +1,5 @@
 import { Sequelize } from 'sequelize-typescript';
-import { Dialect } from 'sequelize';
+import { Dialect, QueryTypes } from 'sequelize';
 import config from '#config/index.js';
 import { Users } from '#database/models-ts/users.js';
 import { Locations } from '#database/models-ts/locations.js';
@@ -79,10 +79,29 @@ export const connectDB = async (): Promise<void> => {
 
   associateModels();
 
-  // Database structure is managed exclusively by versioned migrations.
-  // Run `npm run db:migrate` before starting the API in every environment.
+  // The API never creates or alters the schema. It refuses to start unless
+  // the latest required migration has already been applied.
+  const migrationTable = await sequelize.query<{ exists: boolean }>(
+    `SELECT to_regclass('public."SequelizeMeta"') IS NOT NULL AS exists`,
+    { type: QueryTypes.SELECT },
+  );
+  if (!migrationTable[0]?.exists) {
+    throw new Error('Database migrations are missing. Run "npm run db:migrate" before starting the API.');
+  }
+
+  const latestMigration = await sequelize.query<{ name: string }>(
+    'SELECT name FROM "SequelizeMeta" WHERE name = :name',
+    {
+      replacements: { name: '202612140002-canonical-queen-status' },
+      type: QueryTypes.SELECT,
+    },
+  );
+  if (latestMigration.length === 0) {
+    throw new Error('Database migrations are not up to date. Run "npm run db:migrate" before starting the API.');
+  }
+
   // Lookup data and the initial administrator are separate explicit operations.
-  console.log(`✅ PostgreSQL connection ready; migrations are managed separately. [${config.nodeEnv}]`);
+  console.log(`✅ PostgreSQL connection ready; required migrations are applied. [${config.nodeEnv}]`);
 };
 
 export { sequelize as sequelizeInstance };
