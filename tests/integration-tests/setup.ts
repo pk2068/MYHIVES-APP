@@ -1,14 +1,18 @@
 import { beforeAll, beforeEach, afterAll } from 'vitest';
 import { sequelizeInstance } from '#database/connect.js'; // Y
 import { connectDB } from '#database/connect.js'; // You might need to adjust the path based on your project structure
-import { connectRedis, disconnectRedis } from '#utils/redis.js'; // Import the connectRedis function
+import { connectRedis, disconnectRedis } from '#utils/redis.js';
+import { runMigrations } from '#database/migrate.js';
+import { seedInitialData } from '#database/seeders/initial-data.js';
 
 beforeAll(async () => {
   // Establish and verify the connection to db_test on port 5433
   // Use db.connect() if using raw 'pg' Pool
   //await sequelizeInstance.authenticate();
+  await runMigrations('up');
   await connectDB();
-  await connectRedis(); // Ensure Redis is connected before running tests
+  await seedInitialData();
+  await connectRedis();
 });
 
 beforeEach(async () => {
