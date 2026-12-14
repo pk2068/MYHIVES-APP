@@ -95,11 +95,19 @@ describe('database migrations and lookup bootstrap', () => {
     await seedInitialData();
     await seedInitialData();
 
-    expect(await Roles.count()).toBe(4);
-    expect(await Colony_health_statuses.count()).toBe(5);
-    expect(await Queen_statuses.count()).toBe(8);
-    expect(await Queen_cell_statuses.count()).toBe(6);
-    expect(await Varroa_treatments.count()).toBe(7);
+    expect(await Roles.count({ where: { role_name: ['admin', 'user', 'spectator', 'vet'] } })).toBe(4);
+    expect(await Colony_health_statuses.count({
+      where: { status_name: ['Thriving', 'Weak', 'Failing', 'Unchanged', 'Unknown'] },
+    })).toBe(5);
+    expect(await Queen_statuses.count({
+      where: { status_name: ['Seen', 'Not Seen', 'Laying Well', 'Queen Cells Present', 'Superseded', 'Absent', 'Virgin', 'Unknown'] },
+    })).toBe(8);
+    expect(await Queen_cell_statuses.count({
+      where: { status_name: ['Open', 'Closed', 'Hatched', 'Destroyed', 'Emerging', 'Unknown'] },
+    })).toBe(6);
+    expect(await Varroa_treatments.count({
+      where: { treatment_name: ['Formic Acid', 'Oxalic Acid', 'Apivar', 'Api Life Var', 'Mite Away Quick Strips', 'None', 'Other'] },
+    })).toBe(7);
 
     const rows = await sequelizeInstance.query<{ status_name: string; count: string }>(
       `SELECT status_name, COUNT(*)::text AS count
