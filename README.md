@@ -23,10 +23,22 @@ The API base URL used by the local development setup is:
 
 The frontend origin defaults to http://localhost:5173.
 
-Start the development database and Redis containers, then start the API:
+Start the development database and Redis containers, apply the schema migrations, seed lookup values, create the initial administrator once, then start the API:
 
     npm install
     npm run dev:docker:up
+    npm run db:migrate
+    npm run db:seed:lookups
+
+Set these three values in your uncommitted .env file before creating the first administrator:
+
+    INITIAL_ADMIN_EMAIL=your-admin-email@example.com
+    INITIAL_ADMIN_USERNAME=your-admin-username
+    INITIAL_ADMIN_PASSWORD=use-a-unique-password-of-at-least-12-characters
+
+Then run the administrator bootstrap once:
+
+    npm run db:seed:admin
     npm run dev
 
 The server listens on the configured PORT (3000 by default). The API health check is GET /api/v1/health.
@@ -378,7 +390,19 @@ Response envelopes are not yet fully uniform across all controllers. Some endpoi
 
 ## Tests and verification
 
-Available commands:
+Database commands:
+
+    npm run db:migrate
+    npm run db:migrate:undo
+    npm run db:seed:lookups
+    npm run db:seed:admin
+
+- `db:migrate` applies pending, versioned schema migrations.
+- `db:migrate:undo` attempts to roll back the latest migration. The queen-status normalization migration is intentionally irreversible because it can merge foreign-key references.
+- `db:seed:lookups` idempotently creates the four lookup groups and four application roles.
+- `db:seed:admin` creates the initial administrator from the three INITIAL_ADMIN_* environment variables. It never uses a built-in password and refuses to silently promote an existing non-admin account.
+
+Available verification commands:
 
     npm run build
     npm run type-check
@@ -390,9 +414,19 @@ Available commands:
 - npm run type-check runs TypeScript checking with tsconfig.test.json.
 - npm run test:unit runs unit tests.
 - npm run test:int runs integration tests using .env.test.
-- npm run test:init starts the test Docker services and then runs the integration suite.
+- npm run test:init removes and recreates only the test Compose stack and its named test volume, then runs the integration suite. It does not remove the development database volume.
 
 The integration tests use the separate test Docker Compose configuration and test database. Do not point the integration-test configuration at the development database.
+
+### Database migration policy
+
+The database schema is managed by committed migrations, not by Sequelize `sync()`. API startup only verifies the database connection; it does not create, alter, drop or seed tables.
+
+The initial migration is designed for a new, empty PostgreSQL database. It is not a baseline migration for an existing populated schema. If a database already contains tables but has no `SequelizeMeta` history, do not run the initial migration against it. Back it up and create a deliberate baseline/adoption plan first.
+
+For this project’s local development database, where existing data is not required, recreate the local development database volume before the first migration if the old schema is already present. The command `npm run dev:docker:down` removes the development Compose volumes and therefore permanently deletes data in that local Docker database. Only run it after confirming that the data can be discarded.
+
+For deployment, run the migration command as a controlled release step before starting the new API version. Do not rely on every application instance to migrate the database at startup.
 
 ## Current limitations and frontend integration notes
 
