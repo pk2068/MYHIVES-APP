@@ -396,8 +396,7 @@ Database commands:
     npm run db:seed:lookups
     npm run db:seed:admin
 
-- `db:migrate` applies pending, versioned schema migrations through the TypeScript runner (requires the development dependency `tsx`).
-- `db:migrate:prod` runs the compiled migration runner from `dist` after `npm run build`; use this in a production release environment.
+- `db:migrate` applies pending, versioned schema migrations through the TypeScript runner (requires the development dependency `tsx`). Run it once from the controlled release/build environment before starting the API.
 
 Migrations are forward-only. The queen-status normalization migration can merge foreign-key references and cannot be reversed safely. Recover from an unwanted migration using a verified database backup and a planned forward correction; do not rely on destructive schema rollback.
 - `db:seed:lookups` idempotently creates the four lookup groups and four application roles.
