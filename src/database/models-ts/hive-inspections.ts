@@ -45,16 +45,14 @@ export class Hive_inspections extends Model<hive_inspectionsAttributes, hive_ins
   })
   declare public hive_inspection_id?: string;
 
-  @ForeignKey(() => Major_inspections) // Indicates that major_inspection_id is a foreign key
-  @Column({
-    type: DataType.UUID,
-  })
+  @Index({ name: 'uq_hive_inspections_major_hive', unique: true })
+  @ForeignKey(() => Major_inspections)
+  @Column({ type: DataType.UUID, allowNull: false })
   declare public major_inspection_id: string;
 
-  @ForeignKey(() => Hives) // Indicates that hive_id is a foreign key
-  @Column({
-    type: DataType.UUID,
-  })
+  @Index({ name: 'uq_hive_inspections_major_hive', unique: true })
+  @ForeignKey(() => Hives)
+  @Column({ type: DataType.UUID, allowNull: false })
   declare public hive_id: string;
 
   //   @BelongsTo(() => hives, {
@@ -63,9 +61,7 @@ export class Hive_inspections extends Model<hive_inspectionsAttributes, hive_ins
   //   })
   //   hive?: hives; // Property to hold the associated hive
 
-  @Column({
-    type: DataType.STRING,
-  })
+  @Column({ type: DataType.TIME, allowNull: false })
   declare public inspection_time: string;
 
   @Column({
