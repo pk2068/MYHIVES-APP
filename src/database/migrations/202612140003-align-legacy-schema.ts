@@ -39,13 +39,13 @@ export async function up({ sequelize, transaction }: MigrationContext): Promise<
 
     // Legacy boolean flags were nullable despite model defaults of false. Normalize
     // NULL to the model default before enforcing NOT NULL; do not invent FK/identity data.
-    \`UPDATE hive_inspections SET
+    `UPDATE hive_inspections SET
        sugar_feed_added = COALESCE(sugar_feed_added, FALSE),
        queen_excluder_present = COALESCE(queen_excluder_present, FALSE),
        raising_new_queen = COALESCE(raising_new_queen, FALSE)
      WHERE sugar_feed_added IS NULL
         OR queen_excluder_present IS NULL
-        OR raising_new_queen IS NULL\`,
+        OR raising_new_queen IS NULL`,
 
     // Required hive inspection fields. Treatment and queen-cell status remain optional.
     'ALTER TABLE hive_inspections ALTER COLUMN major_inspection_id SET NOT NULL',
@@ -87,21 +87,21 @@ export async function up({ sequelize, transaction }: MigrationContext): Promise<
       ['queen_statuses', 'uq_queen_statuses_name', 'status_name'],
       ['queen_cell_statuses', 'uq_queen_cell_statuses_name', 'status_name'],
       ['varroa_treatments', 'uq_varroa_treatments_name', 'treatment_name'],
-    ].map(([table, constraint, columns]) => \`DO $mig$
+    ].map(([table, constraint, columns]) => `DO $mig$
       BEGIN
         IF NOT EXISTS (
           SELECT 1 FROM pg_constraint
           WHERE contype = 'u'
-            AND conrelid = format('public.%I', '\${table}')::regclass
-            AND pg_get_constraintdef(oid) = 'UNIQUE (' || '\${columns}' || ')'
+            AND conrelid = format('public.%I', '${table}')::regclass
+            AND pg_get_constraintdef(oid) = 'UNIQUE (' || '${columns}' || ')'
         ) THEN
-          EXECUTE format('ALTER TABLE public.%I ADD CONSTRAINT %I UNIQUE (\${columns})', '\${table}', '\${constraint}');
+          EXECUTE format('ALTER TABLE public.%I ADD CONSTRAINT %I UNIQUE (${columns})', '${table}', '${constraint}');
         END IF;
-      END $mig$\`),
+      END $mig$`),
 
     // The fresh-schema migration already creates this CHECK constraint. Add it
     // only when no equivalent check exists, so both migration paths converge.
-    \`DO $mig$
+    `DO $mig$
       BEGIN
         IF NOT EXISTS (
           SELECT 1 FROM pg_constraint
@@ -113,25 +113,25 @@ export async function up({ sequelize, transaction }: MigrationContext): Promise<
             ADD CONSTRAINT chk_hive_inspections_inspection_time
             CHECK (inspection_time ~ '^([0-9]|[01][0-9]|2[0-3]):[0-5][0-9]$');
         END IF;
-      END $mig$\`,
+      END $mig$`,
 
     'CREATE INDEX IF NOT EXISTS idx_user_roles_role_id ON user_roles(role_id)',
     'CREATE INDEX IF NOT EXISTS idx_locations_lat_lon ON locations(latitude, longitude)',
     'CREATE INDEX IF NOT EXISTS idx_hive_inspections_hive_id ON hive_inspections(hive_id)',
 
-    \`CREATE OR REPLACE FUNCTION update_updated_at_column()
+    `CREATE OR REPLACE FUNCTION update_updated_at_column()
       RETURNS TRIGGER AS $$
       BEGIN
         NEW.updated_at = CURRENT_TIMESTAMP;
         RETURN NEW;
       END;
-      $$ LANGUAGE plpgsql\`,
+      $$ LANGUAGE plpgsql`,
     ...['users', 'locations', 'hives', 'major_inspections', 'hive_inspections'].flatMap(
       (table) => [
-        \`DROP TRIGGER IF EXISTS trg_\${table}_updated_at ON \${table}\`,
-        \`CREATE TRIGGER trg_\${table}_updated_at
-          BEFORE UPDATE ON \${table}
-          FOR EACH ROW EXECUTE FUNCTION update_updated_at_column()\`,
+        `DROP TRIGGER IF EXISTS trg_${table}_updated_at ON ${table}`,
+        `CREATE TRIGGER trg_${table}_updated_at
+          BEFORE UPDATE ON ${table}
+          FOR EACH ROW EXECUTE FUNCTION update_updated_at_column()`,
       ],
     ),
   ];
