@@ -124,10 +124,21 @@ describe('database migrations and lookup bootstrap', () => {
     const names = new Set(uniqueConstraints.map(({ constraint_name }) => constraint_name));
     expect(names).toContain('uq_users_username');
     expect(names).toContain('uq_users_email');
+    expect(names).toContain('roles_role_name_key');
     expect(names).toContain('uq_locations_user_name');
     expect(names).toContain('uq_hives_location_name');
     expect(names).toContain('uq_major_inspections_location_date');
     expect(names).toContain('uq_hive_inspections_major_hive');
+
+    const inspectionTimeChecks = await sequelizeInstance.query<{ count: string }>(
+      `SELECT COUNT(*)::text AS count
+       FROM pg_constraint
+       WHERE contype = 'c'
+         AND conrelid = 'public.hive_inspections'::regclass
+         AND pg_get_constraintdef(oid) LIKE '%inspection_time%'`,
+      { type: QueryTypes.SELECT },
+    );
+    expect(inspectionTimeChecks[0]?.count).toBe('1');
   });
 
   it('seeds the canonical queen status and never seeds the temporary name', async () => {
