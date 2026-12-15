@@ -76,7 +76,7 @@ export async function up({ sequelize, transaction }: MigrationContext): Promise<
       ['queen_statuses', 'uq_queen_statuses_name', 'status_name'],
       ['queen_cell_statuses', 'uq_queen_cell_statuses_name', 'status_name'],
       ['varroa_treatments', 'uq_varroa_treatments_name', 'treatment_name'],
-    ].map(([table, constraint, columns]) => `DO $
+    ].map(([table, constraint, columns]) => `DO $mig$
       BEGIN
         IF NOT EXISTS (
           SELECT 1 FROM pg_constraint
@@ -86,7 +86,7 @@ export async function up({ sequelize, transaction }: MigrationContext): Promise<
         ) THEN
           EXECUTE format('ALTER TABLE public.%I ADD CONSTRAINT %I UNIQUE (${columns})', '${table}', '${constraint}');
         END IF;
-      END $`),
+      END $mig$`),
 
     // The model accepts HH:mm (or H:mm); reject invalid legacy values.
     `ALTER TABLE hive_inspections
