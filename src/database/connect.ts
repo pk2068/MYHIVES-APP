@@ -76,6 +76,7 @@ export const connectDB = async (): Promise<void> => {
   const requiredMigrations = [
     '202612140001-initial-schema',
     '202612140002-canonical-queen-status',
+    '202612140003-align-legacy-schema',
   ];
   const appliedMigrations = await sequelize.query<{ name: string }>(
     'SELECT name FROM "SequelizeMeta" WHERE name IN (:names)',
