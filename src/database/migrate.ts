@@ -84,10 +84,12 @@ async function baselineRecognizedLegacyDatabase(applied: Set<string>): Promise<v
 
   // This is a deliberate baseline, not execution of the fresh-schema migration.
   // The next migrations perform the actual legacy data cleanup and schema alignment.
-  await sequelizeInstance.query(
-    'INSERT INTO "SequelizeMeta" (name) VALUES (:name)',
-    { replacements: { name: migrations[0]!.name } },
-  );
+  await sequelizeInstance.transaction(async (transaction) => {
+    await sequelizeInstance.query(
+      'INSERT INTO "SequelizeMeta" (name) VALUES (:name)',
+      { replacements: { name: migrations[0]!.name }, transaction },
+    );
+  });
   applied.add(migrations[0]!.name);
   console.log('✓ Recognized legacy MyHives schema; recorded initial-schema baseline.');
 }
