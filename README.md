@@ -25,7 +25,7 @@ The frontend origin defaults to http://localhost:5173.
 
 Start the development database and Redis containers, apply the schema migrations, seed lookup values, create the initial administrator once, then start the API.
 
-If the local development database volume already contains the old pre-migration schema, first confirm that its data can be discarded, then run `npm run dev:docker:down` once to remove the development database and Redis volumes. This is destructive and is not needed for a brand-new empty volume.
+If the local development database already contains the original MyHives schema, the migration runner recognizes that schema, records a baseline, and applies the forward-only cleanup/alignment migrations while preserving existing rows. Back up the database before running migrations. Do not run `npm run dev:docker:down` for this upgrade; it deletes both development database and Redis volumes.
 
     npm install
     npm run dev:docker:up
@@ -426,9 +426,9 @@ The database schema is managed by committed migrations, not by Sequelize `sync()
 
 The initial migration is designed for a new, empty PostgreSQL database. The legacy `myhives_schema.sql` and `src/database/myhives_db_script.sql` files are historical reference dumps, not initialization scripts for the new workflow. It is not a baseline migration for an existing populated schema.
 
-The second migration normalizes the temporary queen lookup value `Queen Cells Present 2` to the canonical `Queen Cells Present`. If both rows exist, it first repoints existing hive-inspection references to the canonical row, then removes the temporary row. The lookup seeder creates only `Queen Cells Present`. If a database already contains tables but has no `SequelizeMeta` history, do not run the initial migration against it. Back it up and create a deliberate baseline/adoption plan first.
+The migration runner recognizes the original MyHives schema only when all expected application tables and required legacy columns are present. It records the initial-schema baseline without executing the fresh-database schema creation, then applies the forward-only queen-status normalization and legacy-schema alignment migrations. Unknown or partial schemas are rejected. The alignment migration converts inspection dates to DATE, corrects note/time column types, enforces model-required NOT NULL and UNIQUE constraints, and adds missing indexes/triggers. PostgreSQL rolls back the migration transaction if existing values violate a conversion or constraint; inspect the error and correct the data before retrying. The queen-status migration repoints inspection references from `Queen Cells Present 2` to `Queen Cells Present` and deletes the temporary row.
 
-For this project’s local development database, where existing data is not required, recreate the local development database volume before the first migration if the old schema is already present. The command `npm run dev:docker:down` removes the development Compose volumes and therefore permanently deletes data in that local Docker database. Only run it after confirming that the data can be discarded.
+For the local development database, take and verify a backup before applying the migration. The existing PostgreSQL and Redis containers and volumes are retained; do not use `npm run dev:docker:down` for this upgrade because it removes both development volumes.
 
 For deployment, run the migration command as a controlled release step before starting the new API version. Do not rely on every application instance to migrate the database at startup.
 
