@@ -62,19 +62,31 @@ export async function up({ sequelize, transaction }: MigrationContext): Promise<
     'ALTER TABLE varroa_treatments ALTER COLUMN treatment_name SET NOT NULL',
     'ALTER TABLE varroa_treatments ALTER COLUMN is_active SET NOT NULL',
 
-    // Enforce model-level uniqueness, including nullable external identity fields.
-    'ALTER TABLE users ADD CONSTRAINT uq_users_username UNIQUE (username)',
-    'ALTER TABLE users ADD CONSTRAINT uq_users_email UNIQUE (email)',
-    'ALTER TABLE users ADD CONSTRAINT uq_users_google_id UNIQUE (google_id)',
-    'ALTER TABLE users ADD CONSTRAINT uq_users_linkedin_id UNIQUE (linkedin_id)',
-    'ALTER TABLE locations ADD CONSTRAINT uq_locations_user_name UNIQUE (user_id, name)',
-    'ALTER TABLE hives ADD CONSTRAINT uq_hives_location_name UNIQUE (location_id, hive_name)',
-    'ALTER TABLE major_inspections ADD CONSTRAINT uq_major_inspections_location_date UNIQUE (location_id, inspection_date)',
-    'ALTER TABLE hive_inspections ADD CONSTRAINT uq_hive_inspections_major_hive UNIQUE (major_inspection_id, hive_id)',
-    'ALTER TABLE colony_health_statuses ADD CONSTRAINT uq_colony_health_statuses_name UNIQUE (status_name)',
-    'ALTER TABLE queen_statuses ADD CONSTRAINT uq_queen_statuses_name UNIQUE (status_name)',
-    'ALTER TABLE queen_cell_statuses ADD CONSTRAINT uq_queen_cell_statuses_name UNIQUE (status_name)',
-    'ALTER TABLE varroa_treatments ADD CONSTRAINT uq_varroa_treatments_name UNIQUE (treatment_name)',
+    // Add each natural-key constraint only when an equivalent UNIQUE constraint is absent.
+    ...[
+      ['users', 'uq_users_username', 'username'],
+      ['users', 'uq_users_email', 'email'],
+      ['users', 'uq_users_google_id', 'google_id'],
+      ['users', 'uq_users_linkedin_id', 'linkedin_id'],
+      ['locations', 'uq_locations_user_name', 'user_id, name'],
+      ['hives', 'uq_hives_location_name', 'location_id, hive_name'],
+      ['major_inspections', 'uq_major_inspections_location_date', 'location_id, inspection_date'],
+      ['hive_inspections', 'uq_hive_inspections_major_hive', 'major_inspection_id, hive_id'],
+      ['colony_health_statuses', 'uq_colony_health_statuses_name', 'status_name'],
+      ['queen_statuses', 'uq_queen_statuses_name', 'status_name'],
+      ['queen_cell_statuses', 'uq_queen_cell_statuses_name', 'status_name'],
+      ['varroa_treatments', 'uq_varroa_treatments_name', 'treatment_name'],
+    ].map(([table, constraint, columns]) => `DO $
+      BEGIN
+        IF NOT EXISTS (
+          SELECT 1 FROM pg_constraint
+          WHERE contype = 'u'
+            AND conrelid = format('public.%I', '${table}')::regclass
+            AND pg_get_constraintdef(oid) = 'UNIQUE (' || '${columns}' || ')'
+        ) THEN
+          EXECUTE format('ALTER TABLE public.%I ADD CONSTRAINT %I UNIQUE (${columns})', '${table}', '${constraint}');
+        END IF;
+      END $`),
 
     // The model accepts HH:mm (or H:mm); reject invalid legacy values.
     `ALTER TABLE hive_inspections
@@ -92,11 +104,13 @@ export async function up({ sequelize, transaction }: MigrationContext): Promise<
         RETURN NEW;
       END;
       $$ LANGUAGE plpgsql`,
-    ...['users', 'locations', 'hives', 'major_inspections', 'hive_inspections'].map(
-      (table) => `DROP TRIGGER IF EXISTS trg_${table}_updated_at ON ${table};
-        CREATE TRIGGER trg_${table}_updated_at
-        BEFORE UPDATE ON ${table}
-        FOR EACH ROW EXECUTE FUNCTION update_updated_at_column()`,
+    ...['users', 'locations', 'hives', 'major_inspections', 'hive_inspections'].flatMap(
+      (table) => [
+        `DROP TRIGGER IF EXISTS trg_${table}_updated_at ON ${table}`,
+        `CREATE TRIGGER trg_${table}_updated_at
+          BEFORE UPDATE ON ${table}
+          FOR EACH ROW EXECUTE FUNCTION update_updated_at_column()`,
+      ],
     ),
   ];
 
