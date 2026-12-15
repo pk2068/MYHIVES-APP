@@ -93,7 +93,8 @@ export async function up({ sequelize, transaction }: MigrationContext): Promise<
       END;
       $$ LANGUAGE plpgsql`,
     ...['users', 'locations', 'hives', 'major_inspections', 'hive_inspections'].map(
-      (table) => `CREATE TRIGGER trg_${table}_updated_at
+      (table) => `DROP TRIGGER IF EXISTS trg_${table}_updated_at ON ${table};
+        CREATE TRIGGER trg_${table}_updated_at
         BEFORE UPDATE ON ${table}
         FOR EACH ROW EXECUTE FUNCTION update_updated_at_column()`,
     ),
