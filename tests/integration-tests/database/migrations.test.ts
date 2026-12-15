@@ -39,6 +39,7 @@ describe('database migrations and lookup bootstrap', () => {
     expect(rows.map(({ name }) => name)).toEqual([
       '202612140001-initial-schema',
       '202612140002-canonical-queen-status',
+      '202612140003-align-legacy-schema',
     ]);
   });
 
@@ -61,6 +62,7 @@ describe('database migrations and lookup bootstrap', () => {
       ]),
     );
 
+    expect(columns.get('major_inspections.inspection_date')).toEqual({ type: 'date', length: null });
     expect(columns.get('hive_inspections.inspection_time')).toEqual({
       type: 'character varying',
       length: 5,
@@ -89,6 +91,43 @@ describe('database migrations and lookup bootstrap', () => {
       type: 'character varying',
       length: 255,
     });
+  });
+
+
+  it('enforces required model columns and unique natural keys', async () => {
+    const rows = await sequelizeInstance.query<{
+      table_name: string;
+      column_name: string;
+      is_nullable: string;
+    }>(
+      `SELECT table_name, column_name, is_nullable
+       FROM information_schema.columns
+       WHERE table_schema = 'public'
+         AND ( (table_name = 'users' AND column_name IN ('username', 'email'))
+            OR (table_name = 'locations' AND column_name IN ('user_id', 'name'))
+            OR (table_name = 'hives' AND column_name IN ('location_id', 'hive_name'))
+            OR (table_name = 'major_inspections' AND column_name IN ('location_id', 'inspection_date'))
+            OR (table_name = 'hive_inspections' AND column_name IN
+              ('major_inspection_id', 'hive_id', 'inspection_time', 'colony_health_status_id',
+               'num_chambers', 'queen_status_id', 'brood_chambers_count', 'supers_count')) )`,
+      { type: QueryTypes.SELECT },
+    );
+
+    expect(rows.length).toBe(16);
+    expect(rows.every(({ is_nullable }) => is_nullable === 'NO')).toBe(true);
+
+    const uniqueConstraints = await sequelizeInstance.query<{ constraint_name: string }>(
+      `SELECT constraint_name FROM information_schema.table_constraints
+       WHERE table_schema = 'public' AND constraint_type = 'UNIQUE'`,
+      { type: QueryTypes.SELECT },
+    );
+    const names = new Set(uniqueConstraints.map(({ constraint_name }) => constraint_name));
+    expect(names).toContain('uq_users_username');
+    expect(names).toContain('uq_users_email');
+    expect(names).toContain('uq_locations_user_name');
+    expect(names).toContain('uq_hives_location_name');
+    expect(names).toContain('uq_major_inspections_location_date');
+    expect(names).toContain('uq_hive_inspections_major_hive');
   });
 
   it('seeds the canonical queen status and never seeds the temporary name', async () => {
