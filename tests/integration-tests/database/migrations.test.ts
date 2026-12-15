@@ -49,7 +49,7 @@ describe('database migrations and lookup bootstrap', () => {
        FROM information_schema.columns
        WHERE table_schema = 'public'
          AND ( (table_name = 'hive_inspections' AND column_name IN ('inspection_time', 'brood_percentage', 'drone_comb_percentage', 'other_notes'))
-            OR (table_name = 'major_inspections' AND column_name = 'general_notes')
+            OR (table_name = 'major_inspections' AND column_name IN ('inspection_date', 'general_notes'))
             OR (table_name = 'locations' AND column_name = 'notes')
             OR (table_name = 'hives' AND column_name = 'description') )`,
       { type: QueryTypes.SELECT },
