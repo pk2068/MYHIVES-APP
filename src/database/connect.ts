@@ -105,7 +105,8 @@ async function verifyCanonicalSchema(): Promise<void> {
       table_name === 'hives' && column_name === 'deactivated_by_location',
   );
   if (
-    locationDeactivationColumn?.data_type !== 'boolean' ||
+    !locationDeactivationColumn ||
+    locationDeactivationColumn.data_type !== 'boolean' ||
     locationDeactivationColumn.is_nullable !== 'NO'
   ) {
     throw new Error(
