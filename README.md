@@ -23,13 +23,12 @@ The API base URL used by the local development setup is:
 
 The frontend origin defaults to http://localhost:5173.
 
-Start the development database and Redis containers, apply the schema migrations, seed lookup values, create the initial administrator once, then start the API.
+Create an empty PostgreSQL database and execute the root-level `myhives_db_schema.sql` file while connected to that database. This is the single canonical schema definition for both development and integration testing. It creates tables, keys, constraints, indexes and timestamp triggers; it does not delete data and does not insert application records. Never execute it against a database that already contains application tables.
 
-If the local development database already contains the original MyHives schema, the migration runner recognizes that schema, records a baseline, and applies the forward-only cleanup/alignment migrations while preserving existing rows. Back up the database before running migrations. Do not run `npm run dev:docker:down` for this upgrade; it deletes both development database and Redis volumes.
+Start the development database and Redis containers, seed the lookup values, create the initial administrator if needed, then start the API:
 
     npm install
     npm run dev:docker:up
-    npm run db:migrate
     npm run db:seed:lookups
 
 Set these three values in your uncommitted .env file before creating the first administrator:
@@ -390,19 +389,35 @@ Common status codes include:
 
 Response envelopes are not yet fully uniform across all controllers. Some endpoints return success/message/data, others return success/message with a resource-specific property, and some return the resource directly or HTTP 204. The frontend should follow the documented response for each endpoint rather than assuming one global response shape.
 
-## Tests and verification
+## Database initialization and seed data
 
-Database commands:
+The root-level `myhives_db_schema.sql` file is the canonical PostgreSQL schema for development and integration-test databases. Run it only against a newly created, empty database. It contains no `DROP` statements, no seed rows and no `SequelizeMeta` table.
 
-    npm run db:migrate
+The schema contains the 11 application tables, their primary and foreign keys, uniqueness and check constraints, supporting indexes, and `updated_at` triggers. Required identity and relationship columns are non-null. The `hives.deactivated_by_location` flag records whether a hive was deactivated automatically because its parent location was deactivated.
+
+The API does not create, alter or migrate database structures at startup. It authenticates to PostgreSQL and verifies that the canonical application tables and required columns are present. Startup fails with a clear error if the database has not been initialized from the canonical schema.
+
+Initial roles and lookup values are seeded separately and idempotently:
+
     npm run db:seed:lookups
+
+This seeds the roles `admin`, `user`, `spectator`, `vet`, the colony-health statuses, queen statuses, queen-cell statuses and Varroa treatments. The canonical queen status is `Queen Cells Present`; the temporary `Queen Cells Present 2` value is not seeded.
+
+Create the initial administrator only when one is not already present and the database needs one. Configure the following values in the uncommitted environment file:
+
+    INITIAL_ADMIN_EMAIL=your-admin-email@example.com
+    INITIAL_ADMIN_USERNAME=your-admin-username
+    INITIAL_ADMIN_PASSWORD=use-a-unique-password-of-at-least-12-characters
+
+Then run:
+
     npm run db:seed:admin
 
-- `db:migrate` applies pending, versioned schema migrations through the TypeScript runner (requires the development dependency `tsx`). Run it once from the controlled release/build environment before starting the API.
+The administrator bootstrap refuses to promote an existing non-admin account automatically and never uses a built-in password.
 
-Migrations are forward-only. The queen-status normalization migration can merge foreign-key references and cannot be reversed safely. Recover from an unwanted migration using a verified database backup and a planned forward correction; do not rely on destructive schema rollback.
-- `db:seed:lookups` idempotently creates the four lookup groups and four application roles.
-- `db:seed:admin` creates the initial administrator from the three INITIAL_ADMIN_* environment variables. It never uses a built-in password and refuses to silently promote an existing non-admin account.
+The older SQL file under `src/database/myhives_db_script.sql` is retained only as a historical reference. Do not use it to initialize databases. Use only `myhives_db_schema.sql`.
+
+## Tests and verification
 
 Available verification commands:
 
@@ -410,27 +425,19 @@ Available verification commands:
     npm run type-check
     npm run test:unit
     npm run test:int
-    npm run test:init
 
-- npm run build runs the TypeScript project build.
-- npm run type-check runs TypeScript checking with tsconfig.test.json.
-- npm run test:unit runs unit tests.
-- npm run test:int runs integration tests using .env.test.
-- npm run test:init removes and recreates only the test Compose stack and its named test volume, then runs the integration suite. It does not remove the development database volume.
+- `npm run build` runs the TypeScript project build.
+- `npm run type-check` runs TypeScript checking with `tsconfig.test.json`.
+- `npm run test:unit` runs unit tests.
+- `npm run test:int` runs integration tests using `.env.test`.
 
-The integration tests use the separate test Docker Compose configuration and test database. Do not point the integration-test configuration at the development database.
+Integration tests require a separate test PostgreSQL database created from `myhives_db_schema.sql`, and the test Redis service. The integration setup verifies the schema and seeds canonical lookup data; it does not create or migrate tables and does not reset test data. Never point the integration-test configuration at the development database.
 
-### Database migration policy
+## Migration policy
 
-The database schema is managed by committed migrations, not by Sequelize `sync()`. API startup verifies the database connection and confirms that the latest required migration is recorded; it does not create, alter, drop or seed tables.
+Versioned migration files are retained in the repository as historical development work, but the current local development workflow does not run them. The canonical SQL file is the source of truth for creating fresh development and test databases.
 
-The initial migration is designed for a new, empty PostgreSQL database. The legacy `myhives_schema.sql` and `src/database/myhives_db_script.sql` files are historical reference dumps, not initialization scripts for the new workflow. It is not a baseline migration for an existing populated schema.
-
-The migration runner recognizes the original MyHives schema only when all expected application tables and required legacy columns are present. It records the initial-schema baseline without executing the fresh-database schema creation, then applies the forward-only queen-status normalization and legacy-schema alignment migrations. Unknown or partial schemas are rejected. The alignment migration converts inspection dates to DATE, corrects note/time column types, enforces model-required NOT NULL and UNIQUE constraints, and adds missing indexes/triggers. PostgreSQL rolls back the migration transaction if existing values violate a conversion or constraint; inspect the error and correct the data before retrying. The queen-status migration repoints inspection references from `Queen Cells Present 2` to `Queen Cells Present` and deletes the temporary row.
-
-For the local development database, take and verify a backup before applying the migration. The existing PostgreSQL and Redis containers and volumes are retained; do not use `npm run dev:docker:down` for this upgrade because it removes both development volumes.
-
-For deployment, run the migration command as a controlled release step before starting the new API version. Do not rely on every application instance to migrate the database at startup.
+A production migration strategy will be designed separately when production deployment is being prepared. It must start from a verified production baseline and include a backup, data-preservation plan, and a tested forward transition. Do not run the old migration runner against the current development or test databases.
 
 ## Current limitations and frontend integration notes
 
