@@ -8,6 +8,7 @@ import { Users } from '#database/models-ts/users.js';
 import { Roles } from '#database/models-ts/roles.js';
 import { UserRoles } from '#database/models-ts/user-roles.js';
 import { Locations } from '#database/models-ts/locations.js';
+import { Hives } from '#database/models-ts/hives.js';
 import { generateToken } from '#utils/jwt.js';
 
 type TestPrincipal = {
@@ -199,6 +200,35 @@ describe('Location routes – public summaries, ownership and CRUD integration',
 
     expect(response.status).toBe(200);
     expect(response.body.location.name).toBe('Owner apiary updated');
+  });
+
+
+  it('deactivates and reactivates the location hives through the location endpoint', async () => {
+    const hive = await Hives.create({
+      location_id: ownerLocationId,
+      hive_name: 'Location status integration hive',
+      is_active: true,
+    });
+
+    const deactivateResponse = await request(app)
+      .put(`/api/v1/locations/${ownerLocationId}`)
+      .set(authorization(principals.owner.token))
+      .send({ is_active: false });
+
+    expect(deactivateResponse.status).toBe(200);
+    await hive.reload();
+    expect(hive.is_active).toBe(false);
+    expect(hive.deactivated_by_location).toBe(true);
+
+    const reactivateResponse = await request(app)
+      .put(`/api/v1/locations/${ownerLocationId}`)
+      .set(authorization(principals.owner.token))
+      .send({ is_active: true });
+
+    expect(reactivateResponse.status).toBe(200);
+    await hive.reload();
+    expect(hive.is_active).toBe(true);
+    expect(hive.deactivated_by_location).toBe(false);
   });
 
   it('prevents a beekeeper from updating another beekeeper location', async () => {
