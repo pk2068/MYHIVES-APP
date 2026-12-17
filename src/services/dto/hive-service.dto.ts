@@ -7,4 +7,5 @@ export type HiveServiceCreateDTO = Omit<hivesAttributes, 'hive_id' | 'created_at
 export type HiveServiceUpdateDTO = Partial<HiveServiceCreateDTO>;
 
 // Output/Retrieved DTO for a hive
-export type HiveServiceRetrievedDTO = hivesAttributes;
+// The location-deactivation provenance flag is internal and is never exposed by the API.
+export type HiveServiceRetrievedDTO = Omit<hivesAttributes, 'deactivated_by_location'>;
