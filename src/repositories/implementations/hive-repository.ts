@@ -10,6 +10,12 @@ import { HiveServiceCreateDTO, HiveServiceUpdateDTO, HiveServiceRetrievedDTO } f
  * The exported instance is asserted to IHiveRepository to match your interface
  * even if the exact method signatures differ from this example.
  */
+function toHiveServiceDTO(hive: Hives): HiveServiceRetrievedDTO {
+  const result = hive.toJSON() as Record<string, unknown>;
+  delete result.deactivated_by_location;
+  return result as HiveServiceRetrievedDTO;
+}
+
 export class HiveRepository implements IHiveRepository {
   private readonly db: Sequelize; // Dependency for Sequelize instance (for transactions)
 
@@ -20,7 +26,7 @@ export class HiveRepository implements IHiveRepository {
   async create(hiveData: HiveServiceCreateDTO): Promise<HiveServiceRetrievedDTO> {
     // Never accept the internal provenance marker from an API payload.
     const newHive = await Hives.create({ ...hiveData, deactivated_by_location: false });
-    return newHive.toJSON() as HiveServiceRetrievedDTO;
+    return toHiveServiceDTO(newHive);
   }
 
   async update(id: string, hiveData: HiveServiceUpdateDTO, locationId?: string): Promise<[number, HiveServiceRetrievedDTO[]]> {
@@ -41,7 +47,7 @@ export class HiveRepository implements IHiveRepository {
         returning: true,
         transaction: t,
       });
-      return [updatedCount, updatedCount > 0 ? [updatedHive as HiveServiceRetrievedDTO] : []];
+      return [updatedCount, updatedCount > 0 ? [toHiveServiceDTO(updatedHive)] : []];
     });
   }
 
@@ -53,16 +59,16 @@ export class HiveRepository implements IHiveRepository {
           location_id: locationId,
         },
       });
-      return hiveWithLocation ? (hiveWithLocation as HiveServiceRetrievedDTO) : null;
+      return hiveWithLocation ? toHiveServiceDTO(hiveWithLocation) : null;
     } else {
       const hive = await Hives.findByPk(hiveId);
-      return hive ? (hive as HiveServiceRetrievedDTO) : null;
+      return hive ? toHiveServiceDTO(hive) : null;
     }
   }
 
   async findAllByLocationId(locationId: string): Promise<HiveServiceRetrievedDTO[]> {
     const allHives = await Hives.findAll({ where: { location_id: locationId } });
-    return allHives as HiveServiceRetrievedDTO[];
+    return allHives.map(toHiveServiceDTO);
   }
 
   async delete(id: string, locationId?: string): Promise<number> {
