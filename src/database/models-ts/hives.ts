@@ -8,6 +8,7 @@ export interface hivesAttributes {
   hive_name: string;
   description?: string;
   is_active?: boolean;
+  deactivated_by_location?: boolean;
   created_at?: Date;
   updated_at?: Date;
 }
@@ -30,8 +31,8 @@ export class Hives extends Model<hivesAttributes, hivesAttributes> implements hi
   @Column({ type: DataType.UUID, allowNull: false })
   declare public location_id: string;
 
-  @BelongsTo(() => Locations) // This establishes the BelongsTo relationship with locations
-  declare public location?: Locations; // Property to hold the associated location
+  @BelongsTo(() => Locations)
+  declare public location?: Locations;
 
   @Index({ name: 'uq_hives_location_name', unique: true })
   @Column({ type: DataType.STRING(255), allowNull: false })
@@ -39,7 +40,7 @@ export class Hives extends Model<hivesAttributes, hivesAttributes> implements hi
 
   @Column({
     allowNull: true,
-    type: DataType.STRING,
+    type: DataType.STRING(255),
   })
   declare public description?: string;
 
@@ -49,6 +50,18 @@ export class Hives extends Model<hivesAttributes, hivesAttributes> implements hi
     defaultValue: Sequelize.literal('true'),
   })
   declare public is_active?: boolean;
+
+  /**
+   * True only when the hive was deactivated automatically because its location
+   * was deactivated. It allows location reactivation to restore only affected
+   * hives, without reactivating hives that were already inactive.
+   */
+  @Column({
+    allowNull: false,
+    type: DataType.BOOLEAN,
+    defaultValue: false,
+  })
+  declare public deactivated_by_location?: boolean;
 
   @Column({
     allowNull: true,
@@ -63,11 +76,4 @@ export class Hives extends Model<hivesAttributes, hivesAttributes> implements hi
     defaultValue: Sequelize.literal('CURRENT_TIMESTAMP'),
   })
   declare public updated_at?: Date;
-
-  //   // --- Associations for Hive Inspections ---
-  //   @HasMany(() => hive_inspections, {
-  //     foreignKey: 'hive_id', // The foreign key in the 'hive_inspections' table that links back to 'hives'
-  //     as: 'hiveInspections', // Alias for when you include hive inspections with a hive
-  //   })
-  //   hiveInspections?: hive_inspections[]; // Property to hold an array of associated hive inspections
 }
