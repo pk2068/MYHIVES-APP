@@ -37,6 +37,7 @@ const updateLocationSchema = Joi.object<LocationControllerUpdateInputDTO>({
   longitude: Joi.number().min(-180).max(180).optional(),
   notes: Joi.string().trim().max(500).allow(null, '').optional(),
   country: Joi.string().trim().max(100).allow(null, '').optional(),
+  is_active: Joi.boolean().optional(),
 });
 
 const locationIdParamSchema = Joi.object({
