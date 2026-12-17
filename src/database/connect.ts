@@ -70,8 +70,8 @@ const requiredColumns: Record<string, string[]> = {
 
 async function verifyCanonicalSchema(): Promise<void> {
   const tableNames = Object.keys(requiredColumns);
-  const rows = await sequelize.query<{ table_name: string; column_name: string }>(
-    `SELECT table_name, column_name
+  const rows = await sequelize.query<{ table_name: string; column_name: string; data_type: string; is_nullable: string }>(
+    `SELECT table_name, column_name, data_type, is_nullable
      FROM information_schema.columns
      WHERE table_schema = 'public'
        AND table_name IN (:tableNames)`,
@@ -96,6 +96,20 @@ async function verifyCanonicalSchema(): Promise<void> {
   if (missing.length > 0) {
     throw new Error(
       `Database schema is missing required canonical objects: ${missing.join(', ')}. ` +
+      'Create the database from myhives_db_schema.sql before starting the API.',
+    );
+  }
+
+  const locationDeactivationColumn = rows.find(
+    ({ table_name, column_name }) =>
+      table_name === 'hives' && column_name === 'deactivated_by_location',
+  );
+  if (
+    locationDeactivationColumn?.data_type !== 'boolean' ||
+    locationDeactivationColumn.is_nullable !== 'NO'
+  ) {
+    throw new Error(
+      'Database schema is incompatible: hives.deactivated_by_location must be BOOLEAN NOT NULL. ' +
       'Create the database from myhives_db_schema.sql before starting the API.',
     );
   }
