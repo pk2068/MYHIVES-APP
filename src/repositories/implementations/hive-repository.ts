@@ -1,6 +1,7 @@
 import { Sequelize } from 'sequelize';
 import { IHiveRepository } from '../interfaces/i-hive-repository.js';
-import { Hives } from '../../database/models-ts/hives.js'; //'../ database/models-ts/hives.js';
+import { Hives } from '../../database/models-ts/hives.js';
+import type { hivesAttributes } from '../../database/models-ts/hives.js';
 import { HiveServiceCreateDTO, HiveServiceUpdateDTO, HiveServiceRetrievedDTO } from '../../services/dto/hive-service.dto.js';
 
 /**
@@ -11,9 +12,9 @@ import { HiveServiceCreateDTO, HiveServiceUpdateDTO, HiveServiceRetrievedDTO } f
  * even if the exact method signatures differ from this example.
  */
 function toHiveServiceDTO(hive: Hives): HiveServiceRetrievedDTO {
-  const result = hive.toJSON() as Record<string, unknown>;
+  const result = hive.toJSON() as hivesAttributes;
   delete result.deactivated_by_location;
-  return result as HiveServiceRetrievedDTO;
+  return result;
 }
 
 export class HiveRepository implements IHiveRepository {
