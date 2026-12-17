@@ -99,10 +99,10 @@ describe('canonical database schema and lookup bootstrap', () => {
          )`,
       { type: QueryTypes.SELECT },
     );
-    const byColumn = new Map(columns.map((column) => [
+    const byColumn = new Map<string, (typeof columns)[number]>(columns.map((column) => [
       `${column.table_name}.${column.column_name}`,
       column,
-    ]));
+    ] as const));
 
     expect(byColumn.get('major_inspections.inspection_date')?.data_type).toBe('date');
     expect(byColumn.get('hive_inspections.inspection_time')).toMatchObject({
