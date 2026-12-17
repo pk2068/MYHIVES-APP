@@ -8,6 +8,11 @@ import { Colony_health_statuses } from '#database/models-ts/colony-health-status
 import { Queen_statuses } from '#database/models-ts/queen-statuses.js';
 import { Queen_cell_statuses } from '#database/models-ts/queen-cell-statuses.js';
 import { Varroa_treatments } from '#database/models-ts/varroa-treatments.js';
+import { Users } from '#database/models-ts/users.js';
+import { Locations } from '#database/models-ts/locations.js';
+import { Hives } from '#database/models-ts/hives.js';
+import { Major_inspections } from '#database/models-ts/major-inspections.js';
+import { Hive_inspections } from '#database/models-ts/hive-inspections.js';
 
 describe('canonical database schema and lookup bootstrap', () => {
   it('contains every application table and the location-deactivation column', async () => {
@@ -88,6 +93,67 @@ describe('canonical database schema and lookup bootstrap', () => {
     })).toBe(7);
 
     expect(await Queen_statuses.count({ where: { status_name: 'Queen Cells Present 2' } })).toBe(0);
+  });
+
+
+  it('cascades physical location deletion through hives and inspection history', async () => {
+    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    let userId: string | undefined;
+    let hiveId: string | undefined;
+    let majorInspectionId: string | undefined;
+    let hiveInspectionId: string | undefined;
+
+    try {
+      const user = await Users.create({
+        username: `cascade-test-${suffix}`,
+        email: `cascade-test-${suffix}@example.test`,
+        is_active: true,
+      });
+      userId = user.user_id!;
+
+      const location = await Locations.create({
+        user_id: userId,
+        name: `Cascade test ${suffix}`,
+        is_active: true,
+      });
+      const hive = await Hives.create({
+        location_id: location.location_id!,
+        hive_name: 'Cascade test hive',
+        is_active: true,
+      });
+      hiveId = hive.hive_id!;
+
+      const majorInspection = await Major_inspections.create({
+        location_id: location.location_id!,
+        inspection_date: '2026-12-17',
+      });
+      majorInspectionId = majorInspection.major_inspection_id!;
+
+      const colonyHealth = await Colony_health_statuses.findOne({ where: { status_name: 'Thriving' } });
+      const queenStatus = await Queen_statuses.findOne({ where: { status_name: 'Seen' } });
+      expect(colonyHealth?.status_id).toBeDefined();
+      expect(queenStatus?.status_id).toBeDefined();
+
+      const hiveInspection = await Hive_inspections.create({
+        major_inspection_id: majorInspectionId,
+        hive_id: hiveId,
+        inspection_time: '09:30',
+        colony_health_status_id: colonyHealth!.status_id!,
+        num_chambers: 1,
+        queen_status_id: queenStatus!.status_id!,
+        brood_chambers_count: 1,
+        supers_count: 0,
+      });
+      hiveInspectionId = hiveInspection.hive_inspection_id!;
+
+      await location.destroy();
+
+      expect(await Hives.count({ where: { hive_id: hiveId } })).toBe(0);
+      expect(await Major_inspections.count({ where: { major_inspection_id: majorInspectionId } })).toBe(0);
+      expect(await Hive_inspections.count({ where: { hive_inspection_id: hiveInspectionId } })).toBe(0);
+    } finally {
+      if (userId) await Users.destroy({ where: { user_id: userId } });
+    }
   });
 
   it('refuses to create an administrator when explicit credentials are missing', async () => {
