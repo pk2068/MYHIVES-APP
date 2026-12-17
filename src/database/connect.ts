@@ -55,17 +55,26 @@ const sequelize = new Sequelize({
  * It only connects when the canonical PostgreSQL schema is already present.
  */
 const requiredColumns: Record<string, string[]> = {
-  users: ['user_id', 'username', 'email', 'is_active'],
-  roles: ['role_id', 'role_name', 'is_active'],
-  user_roles: ['user_id', 'role_id'],
+  users: ['user_id', 'username', 'password_hash', 'email', 'google_id', 'linkedin_id', 'created_at', 'updated_at', 'is_active'],
+  roles: ['role_id', 'role_name', 'description', 'is_active'],
+  user_roles: ['user_id', 'role_id', 'created_at', 'updated_at'],
   colony_health_statuses: ['status_id', 'status_name', 'is_active'],
   queen_statuses: ['status_id', 'status_name', 'is_active'],
   queen_cell_statuses: ['status_id', 'status_name', 'is_active'],
   varroa_treatments: ['treatment_id', 'treatment_name', 'is_active'],
-  locations: ['location_id', 'user_id', 'name', 'is_active'],
-  hives: ['hive_id', 'location_id', 'hive_name', 'is_active', 'deactivated_by_location'],
-  major_inspections: ['major_inspection_id', 'location_id', 'inspection_date'],
-  hive_inspections: ['hive_inspection_id', 'major_inspection_id', 'hive_id', 'inspection_time', 'colony_health_status_id', 'queen_status_id'],
+  locations: ['location_id', 'user_id', 'name', 'address', 'latitude', 'longitude', 'country', 'notes', 'created_at', 'updated_at', 'is_active'],
+  hives: ['hive_id', 'location_id', 'hive_name', 'description', 'is_active', 'deactivated_by_location', 'created_at', 'updated_at'],
+  major_inspections: ['major_inspection_id', 'location_id', 'inspection_date', 'general_notes', 'created_at', 'updated_at'],
+  hive_inspections: [
+    'hive_inspection_id', 'major_inspection_id', 'hive_id', 'inspection_time',
+    'colony_health_status_id', 'num_chambers', 'brood_frames_count', 'brood_percentage',
+    'queen_status_id', 'approx_honey_weight_kg', 'drone_comb_frames_count',
+    'drone_comb_percentage', 'sugar_feed_added', 'sugar_feed_quantity_kg',
+    'brood_chambers_count', 'supers_count', 'queen_excluder_present',
+    'num_varroa_mites_found', 'varroa_treatment_id', 'varroa_treatment_dosage',
+    'raising_new_queen', 'queen_cell_age_days', 'queen_cell_status_id',
+    'other_notes', 'created_at', 'updated_at',
+  ],
 };
 
 async function verifyCanonicalSchema(): Promise<void> {
