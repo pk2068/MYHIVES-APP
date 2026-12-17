@@ -51,7 +51,8 @@ describe('canonical database schema and lookup bootstrap', () => {
       ['major_inspections', 'location_id'], ['major_inspections', 'inspection_date'],
       ['hive_inspections', 'major_inspection_id'], ['hive_inspections', 'hive_id'],
       ['hive_inspections', 'inspection_time'], ['hive_inspections', 'colony_health_status_id'],
-      ['hive_inspections', 'queen_status_id'],
+      ['hive_inspections', 'num_chambers'], ['hive_inspections', 'queen_status_id'],
+      ['hive_inspections', 'brood_chambers_count'], ['hive_inspections', 'supers_count'],
     ];
 
     const rows = await sequelizeInstance.query<{ table_name: string; column_name: string; is_nullable: string }>(
@@ -72,6 +73,72 @@ describe('canonical database schema and lookup bootstrap', () => {
 
     expect(rows).toHaveLength(requiredColumns.length);
     expect(rows.every(({ is_nullable }) => is_nullable === 'NO')).toBe(true);
+  });
+
+
+  it('matches the critical PostgreSQL column types and unique/check constraints', async () => {
+    const columns = await sequelizeInstance.query<{
+      table_name: string;
+      column_name: string;
+      data_type: string;
+      character_maximum_length: number | null;
+      numeric_precision: number | null;
+      numeric_scale: number | null;
+    }>(
+      `SELECT table_name, column_name, data_type, character_maximum_length,
+              numeric_precision, numeric_scale
+       FROM information_schema.columns
+       WHERE table_schema = 'public'
+         AND (
+           (table_name = 'major_inspections' AND column_name = 'inspection_date')
+           OR (table_name = 'hive_inspections' AND column_name IN
+             ('inspection_time', 'brood_percentage', 'drone_comb_percentage', 'other_notes'))
+           OR (table_name = 'locations' AND column_name = 'notes')
+           OR (table_name = 'major_inspections' AND column_name = 'general_notes')
+           OR (table_name = 'hives' AND column_name = 'description')
+         )`,
+      { type: QueryTypes.SELECT },
+    );
+    const byColumn = new Map(columns.map((column) => [
+      `${column.table_name}.${column.column_name}`,
+      column,
+    ]));
+
+    expect(byColumn.get('major_inspections.inspection_date')?.data_type).toBe('date');
+    expect(byColumn.get('hive_inspections.inspection_time')).toMatchObject({
+      data_type: 'character varying',
+      character_maximum_length: 5,
+    });
+    expect(byColumn.get('hive_inspections.brood_percentage')?.data_type).toBe('integer');
+    expect(byColumn.get('hive_inspections.drone_comb_percentage')).toMatchObject({
+      data_type: 'numeric',
+      numeric_precision: 3,
+      numeric_scale: 0,
+    });
+    expect(byColumn.get('hive_inspections.other_notes')?.data_type).toBe('text');
+    expect(byColumn.get('major_inspections.general_notes')?.data_type).toBe('text');
+    expect(byColumn.get('locations.notes')?.data_type).toBe('text');
+    expect(byColumn.get('hives.description')).toMatchObject({
+      data_type: 'character varying',
+      character_maximum_length: 255,
+    });
+
+    const constraints = await sequelizeInstance.query<{ constraint_name: string; constraint_type: string }>(
+      `SELECT constraint_name, constraint_type
+       FROM information_schema.table_constraints
+       WHERE table_schema = 'public'
+         AND constraint_type IN ('UNIQUE', 'CHECK')`,
+      { type: QueryTypes.SELECT },
+    );
+    const names = new Set(constraints.map(({ constraint_name }) => constraint_name));
+    expect(names).toContain('uq_users_username');
+    expect(names).toContain('uq_users_email');
+    expect(names).toContain('uq_roles_role_name');
+    expect(names).toContain('uq_locations_user_name');
+    expect(names).toContain('uq_hives_location_name');
+    expect(names).toContain('uq_major_inspections_location_date');
+    expect(names).toContain('uq_hive_inspections_major_hive');
+    expect(names).toContain('chk_hive_inspections_inspection_time');
   });
 
   it('seeds only canonical roles and lookup values idempotently', async () => {
