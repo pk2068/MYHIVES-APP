@@ -1,6 +1,7 @@
 import { QueryTypes, Sequelize } from 'sequelize';
 import { ILocationRepository } from '../interfaces/i-location-repository.js';
 import { Locations } from '../../database/models-ts/locations.js';
+import { Hives } from '../../database/models-ts/hives.js';
 import {
   LocationServiceCreateDTO,
   LocationServiceUpdateDTO,
@@ -70,19 +71,44 @@ export class LocationRepository implements ILocationRepository {
     return rows[0] ?? null;
   }
 
-  async update(id: string, location: LocationServiceUpdateDTO): Promise<[number, LocationServiceRetrievedDTO[]]> {
-    return this.db.transaction(async (t) => {
-      const [updatedCount, updatedLocations] = await Locations.update(location, {
-        where: { location_id: id },
-        returning: true,
-        transaction: t,
+  async update(id: string, locationData: LocationServiceUpdateDTO): Promise<[number, LocationServiceRetrievedDTO[]]> {
+    return this.db.transaction(async (transaction) => {
+      // Lock the location row so simultaneous updates cannot apply conflicting
+      // hive activation/deactivation transitions.
+      const currentLocation = await Locations.findByPk(id, {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
       });
 
-      if (updatedCount > 1) {
-        throw new Error('Concurrency failure: More than one location record updated.');
+      if (!currentLocation) return [0, []];
+
+      const wasActive = currentLocation.is_active !== false;
+      const willBeActive = locationData.is_active ?? wasActive;
+
+      await currentLocation.update(locationData, { transaction });
+
+      if (wasActive && !willBeActive) {
+        // Only currently active hives are marked. Hives already inactive for
+        // their own reasons must remain inactive after location reactivation.
+        await Hives.update(
+          { is_active: false, deactivated_by_location: true },
+          {
+            where: { location_id: id, is_active: true },
+            transaction,
+          },
+        );
+      } else if (!wasActive && willBeActive) {
+        // Restore only hives deactivated by the previous location transition.
+        await Hives.update(
+          { is_active: true, deactivated_by_location: false },
+          {
+            where: { location_id: id, deactivated_by_location: true },
+            transaction,
+          },
+        );
       }
 
-      return [updatedCount, updatedLocations.map((loc) => loc.toJSON() as LocationServiceRetrievedDTO)];
+      return [1, [currentLocation.toJSON() as LocationServiceRetrievedDTO]];
     });
   }
 
