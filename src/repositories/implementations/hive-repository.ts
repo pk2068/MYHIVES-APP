@@ -28,8 +28,10 @@ export class HiveRepository implements IHiveRepository {
       // Any direct activation/deactivation is an independent hive decision,
       // not a location-driven transition.
       // Ignore the internal marker even if an untyped request body contains it.
-      const { deactivated_by_location: _ignoredMarker, ...safeHiveData } =
-        hiveData as HiveServiceUpdateDTO & { deactivated_by_location?: boolean };
+      const safeHiveData = {
+        ...hiveData,
+      } as HiveServiceUpdateDTO & { deactivated_by_location?: boolean };
+      delete safeHiveData.deactivated_by_location;
       const updateData = {
         ...safeHiveData,
         ...(hiveData.is_active !== undefined ? { deactivated_by_location: false } : {}),
