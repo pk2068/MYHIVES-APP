@@ -53,16 +53,6 @@ describe('canonical database schema and lookup bootstrap', () => {
       `SELECT table_name, column_name, is_nullable
        FROM information_schema.columns
        WHERE table_schema = 'public'
-         AND (table_name, column_name) IN (:pairs)`,
-      {
-        // Use explicit predicates rather than relying on PostgreSQL tuple-array coercion.
-        replacements: {},
-        type: QueryTypes.SELECT,
-      },
-    ).catch(async () => sequelizeInstance.query<{ table_name: string; column_name: string; is_nullable: string }>(
-      `SELECT table_name, column_name, is_nullable
-       FROM information_schema.columns
-       WHERE table_schema = 'public'
          AND (
            (table_name = 'users' AND column_name IN ('username', 'email'))
            OR (table_name = 'user_roles' AND column_name IN ('user_id', 'role_id'))
@@ -73,7 +63,7 @@ describe('canonical database schema and lookup bootstrap', () => {
              ('major_inspection_id', 'hive_id', 'inspection_time', 'colony_health_status_id', 'queen_status_id'))
          )`,
       { type: QueryTypes.SELECT },
-    ));
+    );
 
     expect(rows).toHaveLength(requiredColumns.length);
     expect(rows.every(({ is_nullable }) => is_nullable === 'NO')).toBe(true);
