@@ -26,8 +26,10 @@ export class HiveRepository implements IHiveRepository {
     return this.db.transaction(async (t) => {
       // Any direct activation/deactivation is an independent hive decision,
       // not a location-driven transition.
-      const updateData: HiveServiceUpdateDTO = { ...hiveData };
-      if (updateData.is_active !== undefined) updateData.deactivated_by_location = false;
+      const updateData = {
+        ...hiveData,
+        ...(hiveData.is_active !== undefined ? { deactivated_by_location: false } : {}),
+      };
       const [updatedCount, [updatedHive]] = await Hives.update(updateData, {
         where: locationId ? { hive_id: id, location_id: locationId } : { hive_id: id },
         returning: true,
