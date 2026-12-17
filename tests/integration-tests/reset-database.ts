@@ -1,7 +1,7 @@
 import { sequelizeInstance } from '#database/connect.js';
 
 /**
- * Clears integration-test data while preserving the schema created by migrations.
+ * Clears integration-test data while preserving the schema created from myhives_db_schema.sql.
  * This must only be used with the isolated integration-test database.
  */
 export async function resetDatabase(): Promise<void> {
