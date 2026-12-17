@@ -24,7 +24,11 @@ export class HiveRepository implements IHiveRepository {
 
   async update(id: string, hiveData: HiveServiceUpdateDTO, locationId?: string): Promise<[number, HiveServiceRetrievedDTO[]]> {
     return this.db.transaction(async (t) => {
-      const [updatedCount, [updatedHive]] = await Hives.update(hiveData, {
+      // Any direct activation/deactivation is an independent hive decision,
+      // not a location-driven transition.
+      const updateData: HiveServiceUpdateDTO = { ...hiveData };
+      if (updateData.is_active !== undefined) updateData.deactivated_by_location = false;
+      const [updatedCount, [updatedHive]] = await Hives.update(updateData, {
         where: locationId ? { hive_id: id, location_id: locationId } : { hive_id: id },
         returning: true,
         transaction: t,
