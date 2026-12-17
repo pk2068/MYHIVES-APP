@@ -14,15 +14,13 @@ import { Queen_statuses } from '#database/models-ts/queen-statuses.js';
 import { Varroa_treatments } from '#database/models-ts/varroa-treatments.js';
 import { associateModels } from '#database/models-ts/associations.js';
 
-
 const DB_DIALECT = (process.env.DB_DIALECT || 'postgres') as Dialect;
 const DB_HOST = process.env.DB_HOST as string;
 const DB_PORT = parseInt(process.env.DB_PORT || '5432', 10);
 const DB_USER = process.env.DB_USER as string;
 const DB_PASSWORD = process.env.DB_PASSWORD as string;
-const DB_NAME = process.env.DB_NAME as string;
 
-if (!DB_DIALECT || !DB_HOST || !DB_USER || !DB_NAME) {
+if (!DB_DIALECT || !DB_HOST || !DB_USER) {
   throw new Error('Missing one or more required database environment variables.');
 }
 
@@ -47,55 +45,68 @@ const sequelize = new Sequelize({
     Queen_statuses,
     Hive_inspections,
   ],
-  pool: {
-    max: 5,
-    min: 0,
-    acquire: 30000,
-    idle: 10000,
-  },
-  dialectOptions: {
-    useUTC: false,
-  },
+  pool: { max: 5, min: 0, acquire: 30000, idle: 10000 },
+  dialectOptions: { useUTC: false },
   timezone: '+00:00',
 });
+
+/**
+ * The application does not create, alter, or migrate database structures.
+ * It only connects when the canonical PostgreSQL schema is already present.
+ */
+const requiredColumns: Record<string, string[]> = {
+  users: ['user_id', 'username', 'email', 'is_active'],
+  roles: ['role_id', 'role_name', 'is_active'],
+  user_roles: ['user_id', 'role_id'],
+  colony_health_statuses: ['status_id', 'status_name', 'is_active'],
+  queen_statuses: ['status_id', 'status_name', 'is_active'],
+  queen_cell_statuses: ['status_id', 'status_name', 'is_active'],
+  varroa_treatments: ['treatment_id', 'treatment_name', 'is_active'],
+  locations: ['location_id', 'user_id', 'name', 'is_active'],
+  hives: ['hive_id', 'location_id', 'hive_name', 'is_active', 'deactivated_by_location'],
+  major_inspections: ['major_inspection_id', 'location_id', 'inspection_date'],
+  hive_inspections: ['hive_inspection_id', 'major_inspection_id', 'hive_id', 'inspection_time', 'colony_health_status_id', 'queen_status_id'],
+};
+
+async function verifyCanonicalSchema(): Promise<void> {
+  const tableNames = Object.keys(requiredColumns);
+  const rows = await sequelize.query<{ table_name: string; column_name: string }>(
+    `SELECT table_name, column_name
+     FROM information_schema.columns
+     WHERE table_schema = 'public'
+       AND table_name IN (:tableNames)`,
+    { replacements: { tableNames }, type: QueryTypes.SELECT },
+  );
+
+  const actual = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const columns = actual.get(row.table_name) ?? new Set<string>();
+    columns.add(row.column_name);
+    actual.set(row.table_name, columns);
+  }
+
+  const missing = Object.entries(requiredColumns).flatMap(([table, columns]) => {
+    const actualColumns = actual.get(table);
+    if (!actualColumns) return [`table public.${table}`];
+    return columns
+      .filter((column) => !actualColumns.has(column))
+      .map((column) => `public.${table}.${column}`);
+  });
+
+  if (missing.length > 0) {
+    throw new Error(
+      `Database schema is missing required canonical objects: ${missing.join(', ')}. ` +
+      'Create the database from myhives_db_schema.sql before starting the API.',
+    );
+  }
+}
 
 export const connectDB = async (): Promise<void> => {
   console.log('PostgreSQL connection trying.');
   await sequelize.authenticate();
-
-  // The API never creates or alters the schema. It refuses to start unless
-  // the migration history table and every required migration are present.
-  const migrationTable = await sequelize.query<{ migration_table_exists: boolean }>(
-    `SELECT to_regclass('public."SequelizeMeta"') IS NOT NULL AS migration_table_exists`,
-    { type: QueryTypes.SELECT },
-  );
-  if (!migrationTable[0]?.migration_table_exists) {
-    throw new Error('Database migrations are missing. Run "npm run db:migrate" before starting the API.');
-  }
-
-  const requiredMigrations = [
-    '202612140001-initial-schema',
-    '202612140002-canonical-queen-status',
-    '202612140003-align-legacy-schema',
-  ];
-  const appliedMigrations = await sequelize.query<{ name: string }>(
-    'SELECT name FROM "SequelizeMeta" WHERE name IN (:names)',
-    {
-      replacements: { names: requiredMigrations },
-      type: QueryTypes.SELECT,
-    },
-  );
-  const appliedMigrationNames = new Set(appliedMigrations.map(({ name }) => name));
-  const missingMigrations = requiredMigrations.filter((name) => !appliedMigrationNames.has(name));
-
-  if (missingMigrations.length > 0) {
-    throw new Error(
-      `Database migrations are not up to date (missing: ${missingMigrations.join(', ')}). Run "npm run db:migrate" before starting the API.`,
-    );
-  }
-
+  await verifyCanonicalSchema();
   associateModels();
-  console.log(`✅ PostgreSQL connection and migration state verified. [${config.nodeEnv}]`);
+  console.log(`✅ PostgreSQL connection and canonical schema verified. [${config.nodeEnv}]`);
 };
 
 export { sequelize as sequelizeInstance };
