@@ -80,7 +80,7 @@ export class LocationRepository implements ILocationRepository {
         lock: transaction.LOCK.UPDATE,
       });
 
-      if (!currentLocation) return [0, []];
+      if (!currentLocation) return [0, []] as [number, LocationServiceRetrievedDTO[]];
 
       const wasActive = currentLocation.is_active !== false;
       const willBeActive = locationData.is_active ?? wasActive;
@@ -108,7 +108,7 @@ export class LocationRepository implements ILocationRepository {
         );
       }
 
-      return [1, [currentLocation.toJSON() as LocationServiceRetrievedDTO]];
+      return [1, [currentLocation.toJSON() as LocationServiceRetrievedDTO]] as [number, LocationServiceRetrievedDTO[]];
     });
   }
 
