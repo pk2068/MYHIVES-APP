@@ -198,7 +198,7 @@ Location creation requires the following body fields:
 | notes | Optional string, up to 500 characters; null and empty string are accepted |
 | country | Optional string, up to 100 characters; null and empty string are accepted |
 
-PUT /locations/:locationId accepts optional name, address, latitude, longitude, notes and country fields. The route validates the location UUID and checks ownership for a regular user.
+PUT /locations/:locationId accepts optional name, address, latitude, longitude, notes, country and is_active fields. Setting is_active to false deactivates the location's currently active hives in the same database transaction. Setting it back to true reactivates only hives that were automatically deactivated by that location; hives already inactive for independent reasons remain inactive. The route validates the location UUID and checks ownership for a regular user.
 
 Location response property names are mapped for the API. The database notes field is returned as description. Full location responses include id, userId, name, address, country, latitude, longitude, description, createdAt and updatedAt. The shared location list and detail responses also include ownerUsername and activeHiveCount.
 
@@ -431,7 +431,7 @@ Available verification commands:
 - `npm run test:unit` runs unit tests.
 - `npm run test:int` runs integration tests using `.env.test`.
 
-Integration tests require a separate test PostgreSQL database created from `myhives_db_schema.sql`, and the test Redis service. The integration setup verifies the schema and seeds canonical lookup data; it does not create or migrate tables and does not reset test data. Never point the integration-test configuration at the development database.
+Integration tests require a separate test PostgreSQL database created from `myhives_db_schema.sql`, and the test Redis service. The integration setup verifies the schema and seeds canonical lookup data; it does not create or migrate tables. Individual integration suites may clear test-only tables through the test reset helper. Never point the integration-test configuration at the development database.
 
 ## Migration policy
 
