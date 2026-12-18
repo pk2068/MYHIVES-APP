@@ -66,7 +66,7 @@ describe('canonical database schema and lookup bootstrap', () => {
            OR (table_name = 'hives' AND column_name IN ('location_id', 'hive_name'))
            OR (table_name = 'major_inspections' AND column_name IN ('location_id', 'inspection_date'))
            OR (table_name = 'hive_inspections' AND column_name IN
-             ('major_inspection_id', 'hive_id', 'inspection_time', 'colony_health_status_id', 'queen_status_id'))
+             ('major_inspection_id', 'hive_id', 'inspection_time', 'colony_health_status_id', 'num_chambers', 'queen_status_id', 'brood_chambers_count', 'supers_count'))
          )`,
       { type: QueryTypes.SELECT },
     );
