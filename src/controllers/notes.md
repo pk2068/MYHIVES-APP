@@ -344,14 +344,13 @@ src/
 ├── server.ts // Entry point, starts the server
 ├── config/ // Environment variables, database config
 │ └── index.ts
-├── database/ // ORM setup (Sequelize/TypeORM), models, migrations
+├── database/ // ORM setup (Sequelize/TypeORM), models
 │ ├── index.ts
 │ ├── models/
 │ │ ├── User.ts
 │ │ ├── Location.ts
 │ │ ├── MajorInspection.ts
 │ │ └── HiveInspection.ts
-│ └── migrations/
 ├── middleware/ // Custom middleware (auth, validation, error handling)
 │ ├── auth.ts // JWT verification, authorization checks
 │ ├── validation.ts // Joi/Zod for input validation
@@ -392,7 +391,6 @@ ORM (Sequelize or TypeORM):
 
 Sequelize: You'll define models, associations (e.g., User.hasMany(Location), Location.hasMany(MajorInspection)), and use its methods for CRUD operations.
 TypeORM: Similar concept, using decorators to define entities and repositories for database interactions.
-Migrations: Crucial for managing database schema changes over time.
 Concurrency:
 
 Node.js is single-threaded but handles I/O operations asynchronously, making it efficient for many concurrent connections.
