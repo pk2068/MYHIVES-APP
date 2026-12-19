@@ -28,8 +28,6 @@
     "dev:docker:up": "docker compose --env-file .env  -f docker-compose.yml up -d",
     "dev:docker:down": "docker compose --env-file .env -f docker-compose.yml down",
     "type-check": "tsc --noEmit --project tsconfig.test.json",
-    "lint": "eslint \"src/**/*.ts\"",
-    "lint:fix": "eslint \"src/**/*.ts\" --fix",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
