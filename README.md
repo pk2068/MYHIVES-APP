@@ -433,11 +433,13 @@ Available verification commands:
 
 Integration tests require a separate test PostgreSQL database created from `myhives_db_schema.sql`, and the test Redis service. The integration setup verifies the schema and seeds canonical lookup data; it does not create or migrate tables. Individual integration suites may clear test-only tables through the test reset helper. Never point the integration-test configuration at the development database.
 
-## Migration policy
+## Database schema and future migration policy
 
-Versioned migration files are retained in the repository as historical development work, but the current local development workflow does not run them. The canonical SQL file is the source of truth for creating fresh development and test databases.
+The root-level `myhives_db_schema.sql` file is the canonical source of truth for creating new development and integration-test databases. It defines the complete initial PostgreSQL schema and must be applied only to a newly created, empty database. Development and test databases are created from this same schema.
 
-A production migration strategy will be designed separately when production deployment is being prepared. It must start from a verified production baseline and include a backup, data-preservation plan, and a tested forward transition. Do not run the old migration runner against the current development or test databases.
+The project currently has no active database migration system or versioned migration runner. The API does not alter the database schema at startup. Initial roles and lookup values are managed separately through the idempotent TypeScript seeders documented above.
+
+A production database migration strategy will be designed separately when production deployment is being prepared. It must start from a verified production baseline and include a backup, a data-preservation plan, and a tested forward transition. The canonical schema file is for initializing empty databases; it must not be used as an upgrade script for an existing database.
 
 ## Current limitations and frontend integration notes
 
