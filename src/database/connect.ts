@@ -25,7 +25,7 @@ if (!DB_DIALECT || !DB_HOST || !DB_USER) {
 }
 
 const sequelize = new Sequelize({
-  database: config.nodeEnv === 'test' ? config.dbNameTest : config.dbName,
+  database: config.dbName,
   username: DB_USER,
   password: DB_PASSWORD,
   host: DB_HOST,
