@@ -1,82 +1,100 @@
-### Check HEALTH Endpoint
+
+### ============================================================
+### MYHIVES API - MANUAL AUTHENTICATION TESTS
+### Development database: myhives_db
+### Base URL: http://localhost:3000
+### ============================================================
+
+@baseUrl = http://localhost:3000
+@adminEmail = adminchap@beehive.com
+
+# Set this variable locally. Never commit a real password.
+@adminPassword = {{$dotenv INITIAL_ADMIN_PASSWORD}}
+
+
+### ============================================================
+### 1. HEALTH CHECK
+### Expected: 200 OK
+### ============================================================
+
 # @name checkHealth
-GET http://localhost:3000/api/v1/health
-# Content-Type: application/json    
-
-
-### Register a New User
-###
-# @name registerUser
-POST http://localhost:3000/api/v1/auth/register
-Content-Type: application/json
-
-{
-  "username": "TonyClark7",
-  "email": "tonyclark7@gmail.com",
-  "password": "password123467"
-}
-
-### Register a User with Existing Email (Expected: 409 Conflict)
-POST http://localhost:3000/api/v1/auth/register
-Content-Type: application/json
-
-{
-  "username": "anotheruser22",
-  "email": "test22@example.com",
-  "password": "anotherpassword"
-}
-
-                                      
-### Login with Valid Credentials
-# @name loginValidUser
-# This request authenticates a user and retrieves a JWT token.
-POST http://localhost:3000/api/v1/auth/login
-Content-Type: application/json
+GET {{baseUrl}}/api/v1/health
 Accept: application/json
 
-{
-    "email" : "tonyclark@gmail.com",    
-    "password" : "password1234"
-}
 
-### Login with Invalid Password (Expected: 401 Unauthorized)
-POST http://localhost:3000/api/v1/auth/login
+### ============================================================
+### 2. ADMIN LOGIN
+### Expected: 200 OK
+### Returns: accessToken + user information
+### ============================================================
+
+# @name loginAdmin
+POST {{baseUrl}}/api/v1/auth/login
 Content-Type: application/json
-
-{
-  "email": "tonyclark@gmail.com",
-  "password": "password12345"
-} 
-
-### Login with Non-Existent Email (Expected: 401 Unauthorized)
-POST http://localhost:3000/api/v1/auth/login
-Content-Type: application/json
-
-{
-    "email" : "joseperez55@gmail.com",
-    "password" : "Cada_73NUN5"
-}
-
-### Get Current User (without token - Expected: 401 Unauthorized)
-GET http://localhost:3000/api/v1/auth/me
-Content-Type: application/json
-
-### Get Current User (with valid token)
-# Replace {{authToken}} with the token received from a successful login request
-@token2 = {{loginValidUser.response.body.token}}
-GET http://localhost:3000/api/v1/auth/me
-Content-Type: application/json
-Authorization: Bearer {{token2}}
-
-
-### Logout User
-# This request is mainly for demonstration/logging purposes on the server.
-# The real logout happens on the client by deleting the token.
-POST http://localhost:3000/api/v1/auth/logout
 Accept: application/json
-Authorization: Bearer {{token2}}
+Origin: http://localhost:5173
 
-### Google Login
-# This request simulates a Google OAuth login.
-GET http://localhost:3000/api/v1/auth/google-login
-Content-Type: application/json    
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+
+### ============================================================
+### 3. GET CURRENT USER WITHOUT TOKEN
+### Expected: 401 Unauthorized
+### ============================================================
+
+GET {{baseUrl}}/api/v1/auth/me
+Accept: application/json
+
+
+### ============================================================
+### 4. GET CURRENT USER WITH ADMIN ACCESS TOKEN
+### Expected: 200 OK
+### Expected role: admin
+### ============================================================
+
+@adminAccessToken = {{loginAdmin.response.body.accessToken}}
+
+GET {{baseUrl}}/api/v1/auth/me
+Accept: application/json
+Authorization: Bearer {{adminAccessToken}}
+
+
+### ============================================================
+### 5. LOGIN WITH INVALID PASSWORD
+### Expected: 401 Unauthorized
+### ============================================================
+
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+Accept: application/json
+Origin: http://localhost:5173
+
+{
+  "email": "{{adminEmail}}",
+  "password": "DefinitelyWrongPassword123!"
+}
+
+
+### ============================================================
+### 6. LOGOUT ADMIN
+### Expected: 200 OK
+### Revokes refresh session and blacklists access token.
+### ============================================================
+
+POST {{baseUrl}}/api/v1/auth/logout
+Accept: application/json
+Origin: http://localhost:5173
+Authorization: Bearer {{adminAccessToken}}
+
+
+### ============================================================
+### 7. VERIFY TOKEN AFTER LOGOUT
+### Expected: 401 Unauthorized
+### ============================================================
+
+GET {{baseUrl}}/api/v1/auth/me
+Accept: application/json
+Authorization: Bearer {{adminAccessToken}}
