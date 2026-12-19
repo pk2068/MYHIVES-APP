@@ -1,23 +1,13 @@
 import { defineConfig } from 'vitest/config';
-// import tsconfigPaths from 'vite-tsconfig-paths';
-import dotenv from 'dotenv';
 import path from 'path';
 
-// Load environment variables before test execution
-dotenv.config({ path: path.resolve(process.cwd(), '.env') });
-process.env.DB_PORT = process.env.DB_PORT_TEST || '5433';
-process.env.DB_NAME = 'myhives_db_test';
+// The application config loads .env.test when NODE_ENV is "test".
 process.env.NODE_ENV = 'test';
 
 export default defineConfig({
-  // plugins: [
-  //   tsconfigPaths({
-  //     projects: ['./tsconfig.test.json'],
-  //   }),
-  // ],
   root: path.resolve(__dirname, '..'),
   resolve: {
-    tsconfigPaths: true, // ADD THIS
+    tsconfigPaths: true,
   },
   test: {
     globals: true,

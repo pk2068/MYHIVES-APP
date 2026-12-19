@@ -26,7 +26,6 @@ interface IConfig {
   databaseUrl: string;
   testDatabaseUrl: string;
   dbName: string;
-  dbNameTest: string;
   dbUser: string;
   dbPassword: string;
   dbHost: string;
@@ -52,7 +51,6 @@ const config: IConfig = {
   databaseUrl: process.env.DATABASE_URL || 'postgresql://user:password@localhost:5432/beehive_db',
   testDatabaseUrl: process.env.TEST_DATABASE_URL || 'postgresql://user:password@localhost:5433/beehive_db_test',
   dbName: process.env.DB_NAME || 'myhives_db',
-  dbNameTest: process.env.DB_NAME_TEST || 'myhives_db_test',
   dbUser: process.env.DB_USER || 'postgres',
   dbPassword: process.env.DB_PASSWORD || 'password',
   dbHost: process.env.DB_HOST || 'localhost',

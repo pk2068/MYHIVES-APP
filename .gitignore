@@ -25,7 +25,7 @@ Thumbs.db # Windows specific
 src/src-summary.txt
 src/src-summary2txt
 src/src-summary*txt
-test/test-summary.txt
+/tests/test-summary.txt
 out*.txt
 #src/sumarize-src.ts
 
