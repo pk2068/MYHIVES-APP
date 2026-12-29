@@ -15,7 +15,7 @@ import { UserService } from '#services/user-service.js';
 import redisClient from '#utils/redis.js';
 import config from '#config/index.js';
 import httpStatus from 'http-status';
-import { LoginUserOutgoingDTO, UserOutgoingDTO, UpdateUserIncomingDTO } from './dto/auth-controller.dto.js';
+import { LoginUserOutgoingDTO, UserOutgoingDTO, GetMeUserOutgoingDTO, UpdateUserIncomingDTO } from './dto/auth-controller.dto.js';
 import { UserCreationDTO, UserUpdateDTO, UserRetrievedDTO } from '../services/dto/user-service.dto.js';
 
 const REFRESH_COOKIE_NAME = 'refreshToken';
@@ -298,9 +298,23 @@ export class AuthController {
         throw error;
       }
 
-      const userData = { ...user, roles: req.currentUser.roles.split(',').filter(Boolean) };
-      delete userData.password_hash;
-      res.status(httpStatus.OK).json({ success: true, user: userData });
+      if (!user.user_id) {
+        const error = new Error('Authenticated user record is missing its ID.') as CustomError;
+        error.statusCode = httpStatus.INTERNAL_SERVER_ERROR;
+        throw error;
+      }
+
+      const responseObj: GetMeUserOutgoingDTO = {
+        success: true,
+        user: {
+          id: user.user_id,
+          username: user.username,
+          email: user.email,
+          roles: req.currentUser.roles.split(',').filter(Boolean),
+        },
+      };
+
+      res.status(httpStatus.OK).json(responseObj);
     } catch (error) {
       next(error);
     }
