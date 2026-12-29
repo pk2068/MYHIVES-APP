@@ -25,7 +25,15 @@ export interface UpdateUserIncomingDTO {
   password?: string;
 }
 
-export type GetMeUserOutgoingDTO = Omit<UserOutgoingDTO, 'pass'>;
+export interface GetMeUserOutgoingDTO {
+  success: boolean;
+  user: {
+    id: string;
+    username: string;
+    email: string;
+    roles: string[];
+  };
+}
 
 // DTO for user login
 export type LoginUserOutgoingDTO = UserOutgoingDTO & {
